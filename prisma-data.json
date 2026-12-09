@@ -1,14 +1,14 @@
 {
   "version": 2,
   "activeProject": "revisao-nathan",
-  "updatedAt": "2026-12-09T09:40:35.992Z",
+  "updatedAt": "2026-12-09T09:40:48.882Z",
   "projects": {
     "revisao-nathan": {
       "id": "revisao-nathan",
-      "savedAt": "2026-12-09T09:40:35.992Z",
+      "savedAt": "2026-12-09T09:40:48.882Z",
       "state": {
         "options": {
-          "lang": "en",
+          "lang": "pt",
           "theme": "scientific_teal",
           "fontFamily": "poppins",
           "fontSize": 10,
