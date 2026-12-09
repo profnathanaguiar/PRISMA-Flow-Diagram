@@ -1,5 +1,5 @@
 /**
- * PRISMA 2020 Flowchart Generator • Version: Mark 4.2 (2026-12-09)
+ * PRISMA 2020 Flowchart Generator • Version: Mark 4.3 (2026-12-09)
  * Versioning rule: Same day -> Mark 4.1, 4.2, 4.3... | Different days -> Mark 5, Mark 6...
  * Modern Standalone Web App for PRISMA 2020 Flow Diagrams
  * Designed for Nathan - Systematic Review
@@ -26,6 +26,7 @@ const state = {
     transparentBoxes: false,
     darkMode: false,
     customCss: '',
+    textReplacements: [],
     previous: false,
     other: true,
     dbDetail: true,
@@ -141,43 +142,44 @@ const i18n = {
     stage_ident: "Identificação",
     stage_screen: "Triagem",
     stage_inc: "Incluídos",
-    header_db: "Identificação de estudos por meio de bases de dados e registros",
-    header_db_new: "Identificação de novos estudos por meio de bases de dados e registros",
-    header_other: "Identificação de estudos por meio de outros métodos",
-    header_other_new: "Identificação de novos estudos por meio de outros métodos",
-    header_prev: "Estudos anteriores",
-    rec_identified_from: "Registros identificados em:",
-    rec_identified_from_fn: "Registros identificados em*:",
+    header_db: "Identificação de estudos via bases de dados e repositórios",
+    header_db_new: "Identificação de novos estudos via bases de dados e repositórios",
+    header_other: "Identificação de estudos por outros métodos",
+    header_other_new: "Identificação de novos estudos por outros métodos",
+    header_prev: "Estudos prévios",
+    rec_identified_from: "Registros identificados de:",
+    rec_identified_from_fn: "Registros identificados de*:",
+    rec_identified_from_other: "Registros identificados em:",
     databases: "Bases de dados",
-    registers: "Registros de ensaios",
+    registers: "Repositórios de registros",
     removed_before_screening: "Registros removidos antes da triagem:",
     duplicates: "Registros duplicados removidos",
-    auto_excluded: "Registros marcados como inelegíveis por ferramentas de automação",
-    other_removed: "Registros removidos por outras razões",
+    auto_excluded: "Registros marcados como não elegíveis por ferramentas de automação",
+    other_removed: "Registros removidos por outros motivos",
     none_removed: "Nenhum removido",
     reason_placeholder: "Motivo 1",
     records_screened: "Registros triados",
     records_excluded: "Registros excluídos",
     records_excluded_fn: "Registros excluídos**",
-    reports_sought: "Relatórios buscados para recuperação",
-    reports_not_retrieved: "Relatórios não recuperados",
-    reports_assessed: "Relatórios avaliados para elegibilidade",
-    reports_excluded: "Relatórios excluídos:",
-    reports_extraction_assessed: "Relatórios incluídos na extração de dados",
-    reports_extraction_excluded: "Relatórios excluídos durante a extração de dados:",
-    websites: "Websites",
+    reports_sought: "Publicações recuperadas",
+    reports_not_retrieved: "Publicações não recuperadas",
+    reports_assessed: "Publicações avaliadas para elegibilidade",
+    reports_excluded: "Publicações excluídas:",
+    reports_extraction_assessed: "Publicações incluídas na extração de dados",
+    reports_extraction_excluded: "Publicações excluídas durante a extração de dados:",
+    websites: "Sites",
     organisations: "Organizações",
-    citations: "Busca em citações",
+    citations: "Buscas por citações",
     studies_inc: "Estudos incluídos na revisão",
     new_studies_inc: "Novos estudos incluídos na revisão",
-    reports_inc: "Relatórios de estudos incluídos",
-    new_reports_inc: "Relatórios de novos estudos incluídos",
-    prev_studies_inc: "Estudos incluídos na versão anterior da revisão",
-    prev_reports_inc: "Relatórios de estudos na versão anterior da revisão",
+    reports_inc: "Publicações dos estudos incluídos",
+    new_reports_inc: "Publicações dos novos estudos incluídos",
+    prev_studies_inc: "Estudos incluídos em versões anteriores da revisão",
+    prev_reports_inc: "Publicações de estudos incluídos em versões anteriores da revisão",
     total_studies_inc: "Total de estudos incluídos na revisão",
-    total_reports_inc: "Total de relatórios de estudos incluídos",
+    total_reports_inc: "Publicações do total de estudos incluídos",
     ma_studies_inc: "Estudos incluídos na metanálise",
-    ma_reports_inc: "Relatórios de estudos incluídos na metanálise"
+    ma_reports_inc: "Publicações de estudos incluídos na metanálise"
   }
 };
 
@@ -3487,13 +3489,13 @@ const PRISMA_EXACT_GLOSSARY = [
   ["duplicates", "Duplicatas"],
   ["duplicate record", "Registro duplicado"],
   ["duplicate records", "Registros duplicados"],
-  ["duplicate report", "Relatório duplicado"],
+  ["duplicate report", "Publicação duplicada"],
   ["duplicate publication", "Publicação duplicada"],
   ["duplicates identified during screening", "Duplicatas identificadas durante a triagem"],
   ["overlapping cohort", "Coorte sobreposta"],
   ["overlapping population", "População sobreposta"],
   ["overlapping sample", "Amostra sobreposta"],
-  ["overlapping cohort / duplicate report", "Coorte sobreposta / relatório duplicado"],
+  ["overlapping cohort / duplicate report", "Coorte sobreposta / publicação duplicada"],
   // Publication & study types
   ["no full text", "Texto completo indisponível"],
   ["full text not available", "Texto completo indisponível"],
@@ -3633,8 +3635,8 @@ const PRISMA_TOKEN_EN_PT = [
   [/\bduplicate\b/gi, "duplicado"],
   [/\brecords\b/gi, "registros"],
   [/\brecord\b/gi, "registro"],
-  [/\breports\b/gi, "relatórios"],
-  [/\breport\b/gi, "relatório"],
+  [/\breports\b/gi, "publicações"],
+  [/\breport\b/gi, "publicação"],
   [/\bstudies\b/gi, "estudos"],
   [/\bstudy\b/gi, "estudo"],
   [/\babstracts\b/gi, "resumos"],
@@ -3684,7 +3686,9 @@ const PRISMA_TOKEN_PT_EN = [
   [/\belegibilidade\b/gi, "eligibility"],
   [/\bduplicatas\b/gi, "duplicates"],
   [/\bregistros\b/gi, "records"],
+  [/\bpublicações\b/gi, "reports"],
   [/\brelatórios\b/gi, "reports"],
+  [/\bregistros\b/gi, "records"],
   [/\bestudos\b/gi, "studies"],
   [/\bdados insuficientes\b/gi, "insufficient data"],
   [/\bquimioterapia\b/gi, "chemotherapy"],
@@ -3823,6 +3827,29 @@ function translateAcademicReason(rawText, targetLang) {
     return capitalizeFirst(translatedEn) + suffix;
   }
   return original;
+}
+
+function applyTextReplacements(str) {
+  let out = String(str ?? "");
+  const rules = Array.isArray(state.options.textReplacements) ? state.options.textReplacements : [];
+  if (!out || rules.length === 0) return out;
+  rules.forEach(rule => {
+    if (!rule || !rule.from) return;
+    const escaped = String(rule.from).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const rx = new RegExp(escaped, "gi");
+    out = out.replace(rx, (match) => {
+      const rep = String(rule.to ?? "");
+      if (!rep) return "";
+      if (match === match.toUpperCase() && match !== match.toLowerCase()) {
+        return rep.toUpperCase();
+      }
+      if (match[0] === match[0].toUpperCase() && match[0] !== match[0].toLowerCase()) {
+        return rep.charAt(0).toUpperCase() + rep.slice(1);
+      }
+      return rep;
+    });
+  });
+  return out;
 }
 
 // =========================================================================
@@ -3987,7 +4014,7 @@ function renderDiagram() {
   }
 
   // 10. Box 10: Records identified from other sources
-  const box10Lines = [t.rec_identified_from];
+  const box10Lines = [t.rec_identified_from_other || t.rec_identified_from];
   let otherSourcesCount = 0;
   if (!hideZero || (state.data.website_results || 0) > 0) {
     box10Lines.push(`${t.websites} (n = ${state.data.website_results || 0})`);
@@ -4034,6 +4061,19 @@ function renderDiagram() {
   } else {
     box14Lines.push(`${t.reason_placeholder || "Reason 1"} (n = 0)`);
   }
+
+  // Apply user custom text replacements (e.g. via Voice/Text Assistant) to all box lines before measuring width
+  const allBoxGroupsForReplace = [
+    box1Lines, box2Lines, box3Lines, box4Lines,
+    box5Lines, box6Lines, box7Lines, box8Lines,
+    box7bLines, box8bLines, box9Lines, box10Lines,
+    box11Lines, box12Lines, box13Lines, box14Lines
+  ];
+  allBoxGroupsForReplace.forEach(arr => {
+    for (let i = 0; i < arr.length; i++) {
+      arr[i] = applyTextReplacements(arr[i]);
+    }
+  });
 
   // HELPER: AUTOMATIC PIXEL-ACCURATE TEXT MEASUREMENT & DYNAMIC BOX WIDTH
   let textMeasureCtx = null;
@@ -4480,11 +4520,12 @@ function renderDiagram() {
 function drawHeaderPill(x, y, w, h, text, bg, color, styleCfg = {}) {
   const font = styleCfg.fontFamily || "-apple-system, BlinkMacSystemFont, Arial, sans-serif";
   const rx = Math.max(4, Math.min(12, styleCfg.boxRadius ? Math.max(9, styleCfg.boxRadius) : 9));
+  const finalTxt = applyTextReplacements(text);
   return `
     <g class="header-pill">
       <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${bg}" stroke="none" />
       <text x="${x + w / 2}" y="${y + h / 2 + 3.5}" fill="${color}" font-size="10.5" font-weight="700" text-anchor="middle" font-family="${escapeHtml(font)}">
-        ${escapeHtml(text)}
+        ${escapeHtml(finalTxt)}
       </text>
     </g>
   `;
@@ -4495,11 +4536,12 @@ function drawStagePill(x, y, w, h, label, th, styleCfg = {}) {
   const centerX = x + w / 2;
   const centerY = y + h / 2;
   const font = styleCfg.fontFamily || "-apple-system, BlinkMacSystemFont, Arial, sans-serif";
+  const finalLabel = applyTextReplacements(label);
   return `
     <g class="stage-pill">
       <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${th.stageBadgeBg}" stroke="none" />
       <text x="${centerX}" y="${centerY + 3}" fill="${th.stageBadgeText}" font-size="11" font-weight="600" text-anchor="middle" transform="rotate(-90 ${centerX} ${centerY})" font-family="${escapeHtml(font)}">
-        ${escapeHtml(label)}
+        ${escapeHtml(finalLabel)}
       </text>
     </g>
   `;
@@ -4635,9 +4677,9 @@ function renderPieChart() {
     const web = parseInt(state.data.website_results, 10) || 0;
     const org = parseInt(state.data.organisation_results, 10) || 0;
     const cit = parseInt(state.data.citations_results, 10) || 0;
-    if (web > 0) items.push({ label: isPt ? "Websites" : "Websites", count: web });
+    if (web > 0) items.push({ label: isPt ? "Sites" : "Websites", count: web });
     if (org > 0) items.push({ label: isPt ? "Organizações" : "Organisations", count: org });
-    if (cit > 0) items.push({ label: isPt ? "Busca em citações" : "Citation searching", count: cit });
+    if (cit > 0) items.push({ label: isPt ? "Buscas por citações" : "Citation searching", count: cit });
   }
 
   items.sort((a, b) => b.count - a.count);
@@ -4806,17 +4848,17 @@ function renderFunnelChart() {
       dropText: preRemoved > 0 ? `-${preRemoved.toLocaleString()} ${isPt ? "removidos" : "removed"}` : ""
     },
     {
-      label: isPt ? "Buscados para Recuperação" : "Reports Sought",
+      label: isPt ? "Publicações Recuperadas" : "Reports Sought",
       sub: soughtOther > 0 ? `${soughtDb.toLocaleString()} DB + ${soughtOther.toLocaleString()} ${isPt ? "Outros" : "Other"}` : `${soughtDb.toLocaleString()} DB`,
       value: soughtDb + soughtOther,
       dropText: `-${(parseInt(state.data.records_excluded, 10) || 0).toLocaleString()} ${isPt ? "excluídos na triagem" : "excluded in screening"}`
     },
     {
-      label: isPt ? "Avaliados p/ Elegibilidade" : "Assessed for Eligibility",
+      label: isPt ? "Publicações Avaliadas p/ Elegibilidade" : "Assessed for Eligibility",
       sub: assessedOther > 0 ? `${assessedDb.toLocaleString()} DB + ${assessedOther.toLocaleString()} ${isPt ? "Outros" : "Other"}` : `${assessedDb.toLocaleString()} DB`,
       value: assessedDb + assessedOther,
       dropText: ((soughtDb + soughtOther) - (assessedDb + assessedOther)) > 0
-        ? `-${((soughtDb + soughtOther) - (assessedDb + assessedOther)).toLocaleString()} ${isPt ? "não recuperados" : "not retrieved"}`
+        ? `-${((soughtDb + soughtOther) - (assessedDb + assessedOther)).toLocaleString()} ${isPt ? "não recuperadas" : "not retrieved"}`
         : ""
     }
   ];
@@ -4825,9 +4867,9 @@ function renderFunnelChart() {
     const eligDropped = (assessedDb + assessedOther) - extractionCount;
     stages.push({
       label: isPt ? "Extração de Dados" : "Included in Data Extraction",
-      sub: isPt ? "Elegíveis combinados" : "Combined eligible reports",
+      sub: isPt ? "Publicações elegíveis combinadas" : "Combined eligible reports",
       value: extractionCount,
-      dropText: eligDropped > 0 ? `-${eligDropped.toLocaleString()} ${isPt ? "excluídos" : "excluded"}` : ""
+      dropText: eligDropped > 0 ? `-${eligDropped.toLocaleString()} ${isPt ? "excluídas" : "excluded"}` : ""
     });
   }
 
@@ -4835,9 +4877,9 @@ function renderFunnelChart() {
   const finalDropped = Math.max(0, prevBeforeIncluded - includedStudies);
   stages.push({
     label: isPt ? "Estudos Incluídos na Revisão" : "Studies Included in Review",
-    sub: `${parseInt(state.data.new_reports, 10) || 0} ${isPt ? "relatórios" : "reports"}`,
+    sub: `${parseInt(state.data.new_reports, 10) || 0} ${isPt ? "publicações" : "reports"}`,
     value: includedStudies,
-    dropText: finalDropped > 0 ? `-${finalDropped.toLocaleString()} ${useExtraction ? (isPt ? "excluídos na extração" : "excluded in extraction") : (isPt ? "excluídos" : "excluded")}` : ""
+    dropText: finalDropped > 0 ? `-${finalDropped.toLocaleString()} ${useExtraction ? (isPt ? "excluídas na extração" : "excluded in extraction") : (isPt ? "excluídas" : "excluded")}` : ""
   });
 
   const maxVal = Math.max(1, stages[0].value);
@@ -4943,7 +4985,7 @@ function renderReasonsChart() {
       const c = parseInt(r.count, 10) || 0;
       const rawName = String(r.reason || "").trim();
       if (!rawName || c <= 0) return;
-      const name = translateAcademicReason(rawName, lang);
+      const name = applyTextReplacements(translateAcademicReason(rawName, lang));
       const key = name.toLowerCase();
       if (aggregated.has(key)) {
         aggregated.get(key).count += c;
@@ -4971,7 +5013,7 @@ function renderReasonsChart() {
   svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
 
   const bgRect = transparentBg ? "" : `<rect x="0" y="0" width="${width}" height="${height}" fill="${canvasBg}" />`;
-  const titleText = isPt ? "Motivos de Exclusão de Relatórios" : "Report Exclusion Reasons";
+  const titleText = isPt ? "Motivos de Exclusão de Publicações" : "Report Exclusion Reasons";
 
   if (items.length === 0) {
     svg.innerHTML = `${bgRect}<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#64748b" font-size="13" font-family="${escapeHtml(font)}">Nenhum motivo de exclusão com contagem > 0.</text>`;
@@ -5002,12 +5044,12 @@ function renderReasonsChart() {
   svg.innerHTML = `
     ${bgRect}
     <text x="20" y="30" fill="${primaryText}" font-size="14" font-weight="700" font-family="${escapeHtml(font)}">${escapeHtml(titleText)}</text>
-    <text x="20" y="46" fill="${secondaryText}" font-size="10.5" font-family="${escapeHtml(font)}">Total: n = ${total.toLocaleString()} ${isPt ? "relatórios excluídos" : "excluded reports"}</text>
+    <text x="20" y="46" fill="${secondaryText}" font-size="10.5" font-family="${escapeHtml(font)}">Total: n = ${total.toLocaleString()} ${isPt ? "publicações excluídas" : "excluded reports"}</text>
     ${bars}
   `;
 
   // Update Canva-ready data table for Exclusion Reasons chart
-  const reasonsHeaders = isPt ? ["Motivo de Exclusão", "Relatórios Excluídos"] : ["Exclusion Reason", "Excluded Reports"];
+  const reasonsHeaders = isPt ? ["Motivo de Exclusão", "Publicações Excluídas"] : ["Exclusion Reason", "Excluded Reports"];
   const reasonsRows = items.map(it => ({
     label: it.reason,
     value: it.count,
@@ -5077,6 +5119,7 @@ const DEFAULT_STYLE_PRESETS = {
     transparentBoxes: false,
     darkMode: false,
     customCss: '',
+    textReplacements: [],
     textColor: "",
     borderColor: "",
     boxBgColor: "",
@@ -5421,13 +5464,51 @@ function toggleAiVoiceInput() {
   rec.start();
 }
 
+const aiStateHistory = [];
+
+function pushAiStateSnapshot() {
+  try {
+    aiStateHistory.push(JSON.parse(JSON.stringify(state)));
+    if (aiStateHistory.length > 15) aiStateHistory.shift();
+  } catch (e) {}
+}
+
 async function handleNaturalLanguageCommand(rawText) {
   appendAiChatMessage("user", rawText);
   const geminiKey = (localStorage.getItem("prisma2020_gemini_key") || "").trim();
 
+  // Quick Undo support ("desfazer", "desfaz", "voltar", "undo")
+  if (/^(desfaz\w*|voltar|undo|reverter)$/i.test(String(rawText || "").trim())) {
+    if (aiStateHistory.length > 0) {
+      const prev = aiStateHistory.pop();
+      if (prev.options) Object.assign(state.options, prev.options);
+      if (prev.data) Object.assign(state.data, prev.data);
+      renderFormLists();
+      syncUIFromState();
+      applyCustomCss();
+      autoSave();
+      renderDiagram();
+      renderCharts();
+      fitToScreen();
+      const msg = "Pronto! Desfiz a última alteração.";
+      appendAiChatMessage("assistant", msg);
+      speakAiReply(msg);
+    } else {
+      appendAiChatMessage("assistant", "Não há alterações anteriores no histórico desta sessão para desfazer.");
+    }
+    return;
+  }
+
+  // Save snapshot before mutating so user can say "desfazer" anytime
+  const prevSnapshot = JSON.stringify(state);
+
   // Try fast local natural-language parser first
   const localResult = executeLocalNaturalCommand(rawText);
   if (localResult.handled) {
+    if (JSON.stringify(state) !== prevSnapshot) {
+      aiStateHistory.push(JSON.parse(prevSnapshot));
+      if (aiStateHistory.length > 15) aiStateHistory.shift();
+    }
     renderFormLists();
     syncUIFromState();
     applyCustomCss();
@@ -5442,6 +5523,7 @@ async function handleNaturalLanguageCommand(rawText) {
 
   // If Gemini API key is configured, delegate complex/free-form commands (including custom CSS/rewording)
   if (geminiKey) {
+    pushAiStateSnapshot();
     appendAiChatMessage("assistant", "Processando comando com Gemini...");
     const aiRes = await executeGeminiNaturalCommand(rawText, geminiKey);
     appendAiChatMessage("assistant", aiRes.reply);
@@ -5449,7 +5531,7 @@ async function handleNaturalLanguageCommand(rawText) {
     return;
   }
 
-  const fallbackMsg = "Não identifiquei esse comando específico no modo offline. Tente comandos como: 'modo escuro', 'fonte Poppins', 'cor da fonte #014E62', 'cantos 10', 'fundo transparente', 'traduzir para português', 'PubMed 700', 'duplicatas 1086', 'adicionar motivo na extração Sem dados 5', 'abrir gráficos' ou configure uma chave Gemini em ⚙️ para frases livres.";
+  const fallbackMsg = "No modo offline, entendo comandos como: 'troque a palavra X por Y', 'modo escuro', 'fonte Poppins', 'cor da fonte #014E62' (ou 'texto branco', 'borda azul'), 'cantos 10', 'fundo transparente', 'traduzir para português', 'PubMed 700', 'adicionar motivo na extração Sem dados 5', 'desfazer' e 'abrir gráficos'. Para compreensão livre de qualquer frase complexa por IA dentro do navegador, cole uma chave gratuita da Gemini API no ícone ⚙️ acima.";
   appendAiChatMessage("assistant", fallbackMsg);
   speakAiReply(fallbackMsg);
 }
@@ -5458,6 +5540,30 @@ function executeLocalNaturalCommand(rawText) {
   const text = String(rawText || "").trim();
   const lower = text.toLowerCase();
   const changes = [];
+
+  // 0. Arbitrary word/phrase replacement ("troque a palavra X por Y", "substitua X por Y", "mudar X para Y", "replace X with Y")
+  if (/(limp\w* substitui[cç]|restaur\w* textos? origina|remov\w* trocas? de texto)/i.test(lower)) {
+    state.options.textReplacements = [];
+    changes.push("substituições de texto limpas (textos originais restaurados)");
+  } else {
+    const repRx = /(?:troqu?e|troc\w*|substitu\w*|mud\w*|alter\w*|renome\w*|replace)\s+(?:(?:a|o|as|os)\s+)?(?:palavras?|termos?|textos?|express[aãõ]es?|express[aã]o|r[oó]tulos?)?\s*["'«“]?([^"'»”]+?)["'»”]?\s+(?:por|para|pelo|pela|with|to)\s+["'«“]?([^"'»”.;!?]+?)["'»”]?[.!?]*$/i;
+    const repMatch = text.match(repRx);
+    if (repMatch) {
+      const fromWord = repMatch[1].trim().replace(/^(?:a|o|as|os)\s+/i, "").trim();
+      const toWord = repMatch[2].trim().replace(/^(?:a|o|as|os)\s+(?:palavra|termo|texto)\s+/i, "").trim();
+      // Avoid hijacking font/color/number/language commands like "mudar fonte para Poppins" or "alterar PubMed para 700"
+      const isControlKeyword = /^(?:a\s+)?(?:fonte|cor|borda|tema|idioma|tamanho|cantos?|raio|duplicatas?|estudos?|modo|fundo|linguagem)\b/i.test(fromWord);
+      const isPureNumber = /^\d+(\.\d+)?\s*(px)?$/i.test(toWord);
+      const isHex = /^#[0-9a-fA-F]{6}$/i.test(toWord);
+      if (fromWord && toWord && !isControlKeyword && !isPureNumber && !isHex) {
+        if (!Array.isArray(state.options.textReplacements)) state.options.textReplacements = [];
+        // Replace existing rule for same source word if present
+        state.options.textReplacements = state.options.textReplacements.filter(r => String(r.from || "").toLowerCase() !== fromWord.toLowerCase());
+        state.options.textReplacements.push({ from: fromWord, to: toWord });
+        changes.push(`texto "${fromWord}" substituído por "${toWord}" em todo o diagrama`);
+      }
+    }
+  }
 
   // 1. Dark / Light mode
   if (/(modo escuro|tema escuro|slide escuro|dark mode|fundo escuro)/i.test(lower)) {
@@ -5514,17 +5620,31 @@ function executeLocalNaturalCommand(rawText) {
     }
   }
 
-  // 5. Font size & Border width & Corner radius
+  // 5. Font size & Border width & Corner radius (exact or relative)
   const sizeMatch = lower.match(/(?:tamanho(?: da fonte)?|fonte)\s*(?:para|em|=|:)?\s*(9|10|11)\b/);
   if (sizeMatch) {
     state.options.fontSize = parseFloat(sizeMatch[1]);
     changes.push(`tamanho da fonte ${sizeMatch[1]}px`);
+  } else if (/(aument\w*\s+(?:a\s+)?fonte|fonte\s+maior)/i.test(lower)) {
+    state.options.fontSize = Math.min(11, (parseFloat(state.options.fontSize) || 10) + 1);
+    changes.push(`tamanho da fonte ${state.options.fontSize}px`);
+  } else if (/(diminu\w*\s+(?:a\s+)?fonte|fonte\s+menor)/i.test(lower)) {
+    state.options.fontSize = Math.max(9, (parseFloat(state.options.fontSize) || 10) - 1);
+    changes.push(`tamanho da fonte ${state.options.fontSize}px`);
   }
+
   const borderWMatch = lower.match(/(?:espessura|borda)\s*(?:para|em|=|:)?\s*(0\.8|1\.0|1\.5|2\.0|1|2)\b/);
   if (borderWMatch) {
     state.options.borderWidth = parseFloat(borderWMatch[1]);
     changes.push(`espessura da borda ${borderWMatch[1]}px`);
+  } else if (/borda\s+mais\s+grossa/i.test(lower)) {
+    state.options.borderWidth = Math.min(2.0, (parseFloat(state.options.borderWidth) || 1.0) + 0.5);
+    changes.push(`espessura da borda ${state.options.borderWidth}px`);
+  } else if (/borda\s+mais\s+fina/i.test(lower)) {
+    state.options.borderWidth = Math.max(0.8, (parseFloat(state.options.borderWidth) || 1.0) - 0.2);
+    changes.push(`espessura da borda ${state.options.borderWidth}px`);
   }
+
   const radiusMatch = lower.match(/(?:cantos?|arredond\w*|raio|radius)\s*(?:para|em|=|:)?\s*(\d{1,2})\b/);
   if (radiusMatch) {
     const r = Math.max(0, Math.min(16, parseInt(radiusMatch[1], 10)));
@@ -5533,33 +5653,58 @@ function executeLocalNaturalCommand(rawText) {
   } else if (/(cantos retos|sem arredondamento|retangular)/i.test(lower)) {
     state.options.boxRadius = 0;
     changes.push("cantos retos (0px)");
+  } else if (/(arredond\w*\s+mais|mais\s+arredondad)/i.test(lower)) {
+    state.options.boxRadius = Math.min(16, (parseInt(state.options.boxRadius, 10) || 0) + 4);
+    changes.push(`cantos arredondados em ${state.options.boxRadius}px`);
   }
 
-  // 6. Hex colors (font, border, boxes, headers)
+  // 6. Hex OR Named colors (font, border, boxes, headers)
+  const namedColorMap = [
+    [/\bpetr[oó]leo\b|\bpetrol\b/i, "#014E62"],
+    [/\bteal\b|\bturquesa\b|\bverde[- ]?[aá]gua\b/i, "#00ADA0"],
+    [/\bbranc[oa]\b|\bwhite\b/i, "#FFFFFF"],
+    [/\bpret[oa]\b|\bblack\b/i, "#000000"],
+    [/\bazul\b|\bblue\b/i, "#2563EB"],
+    [/\bverde\b|\bgreen\b/i, "#059669"],
+    [/\bcinza\b|\bslate\b|\bgray\b|\bgrey\b/i, "#475569"],
+    [/\bvermelh[oa]\b|\bred\b/i, "#DC2626"],
+    [/\bamarel[oa]\b|\b[aâ]mbar\b|\bdourad[oa]\b/i, "#F59E0B"],
+    [/\brox[oa]\b|\b[ií]ndigo\b|\bpurple\b/i, "#4F46E5"]
+  ];
+
   const hexMatches = text.match(/#[0-9a-fA-F]{6}\b/g);
-  if (hexMatches && hexMatches.length > 0) {
-    const hex = hexMatches[0].toUpperCase();
+  let resolvedColor = hexMatches && hexMatches.length > 0 ? hexMatches[0].toUpperCase() : "";
+  if (!resolvedColor && /(cor|texto|fonte|borda|seta|cabe[cç]alho|etapa|fundo)/i.test(lower) && !/(modo escuro|modo claro|fundo branco|tema )/i.test(lower)) {
+    for (const [rx, hexVal] of namedColorMap) {
+      if (rx.test(lower)) {
+        resolvedColor = hexVal;
+        break;
+      }
+    }
+  }
+
+  if (resolvedColor) {
     if (/(borda|seta|linha|border)/i.test(lower)) {
-      state.options.borderColor = hex;
-      changes.push(`cor das bordas/setas ${hex}`);
+      state.options.borderColor = resolvedColor;
+      changes.push(`cor das bordas/setas ${resolvedColor}`);
     } else if (/(cabe[cç]alho.*outro|header.*other)/i.test(lower)) {
-      state.options.headerOtherBg = hex;
-      changes.push(`cor do cabeçalho secundário ${hex}`);
+      state.options.headerOtherBg = resolvedColor;
+      changes.push(`cor do cabeçalho secundário ${resolvedColor}`);
     } else if (/(cabe[cç]alho|header)/i.test(lower)) {
-      state.options.headerDbBg = hex;
-      changes.push(`cor do cabeçalho principal ${hex}`);
+      state.options.headerDbBg = resolvedColor;
+      changes.push(`cor do cabeçalho principal ${resolvedColor}`);
     } else if (/(etapa|lateral|badge)/i.test(lower)) {
-      state.options.stageBadgeBg = hex;
-      changes.push(`cor das etapas laterais ${hex}`);
+      state.options.stageBadgeBg = resolvedColor;
+      changes.push(`cor das etapas laterais ${resolvedColor}`);
     } else if (/(fundo.*outro|caixa.*outro)/i.test(lower)) {
-      state.options.otherBoxBgColor = hex;
-      changes.push(`fundo das caixas de outros métodos ${hex}`);
+      state.options.otherBoxBgColor = resolvedColor;
+      changes.push(`fundo das caixas de outros métodos ${resolvedColor}`);
     } else if (/(fundo.*caixa|caixa)/i.test(lower)) {
-      state.options.boxBgColor = hex;
-      changes.push(`fundo das caixas ${hex}`);
+      state.options.boxBgColor = resolvedColor;
+      changes.push(`fundo das caixas ${resolvedColor}`);
     } else {
-      state.options.textColor = hex;
-      changes.push(`cor da fonte ${hex}`);
+      state.options.textColor = resolvedColor;
+      changes.push(`cor da fonte ${resolvedColor}`);
     }
   }
   if (/(restaur\w* cores|reset\w* cores|cores do tema)/i.test(lower)) {
@@ -5612,7 +5757,7 @@ function executeLocalNaturalCommand(rawText) {
     [/(?:cita[cç][oõ]es|citation\s*searching)\s*(?:para|em|=|:)?\s*(\d+)/i, "citations_results", "busca em citações"],
     [/websites?\s*(?:para|em|=|:)?\s*(\d+)/i, "website_results", "websites"],
     [/organiza[cç][oõ]es?\s*(?:para|em|=|:)?\s*(\d+)/i, "organisation_results", "organizações"],
-    [/(?:n[aã]o\s+recuperados?|not\s+retrieved)\s*(?:para|em|=|:)?\s*(\d+)/i, "dbr_notretrieved_reports", "relatórios não recuperados"]
+    [/(?:n[aã]o\s+recuperad[oa]s?|not\s+retrieved)\s*(?:para|em|=|:)?\s*(\d+)/i, "dbr_notretrieved_reports", "publicações não recuperadas"]
   ];
   numFieldRules.forEach(([rx, key, label]) => {
     const m = text.match(rx);
@@ -5713,7 +5858,7 @@ async function executeGeminiNaturalCommand(promptText, apiKey) {
     const sysInstruction = `You are an assistant embedded inside a PRISMA 2020 Flowchart web app. Given the current JSON state and a user instruction in Portuguese or English, return ONLY valid JSON with:
 {
   "reply": "short confirmation in Portuguese",
-  "optionsPatch": { /* optional partial keys from state.options including customCss */ },
+  "optionsPatch": { /* optional partial keys from state.options including customCss and textReplacements: [{from, to}] */ },
   "dataPatch": { /* optional partial keys from state.data (databases, dbr_reasons, extraction_reasons, other_reasons, numbers) */ }
 }
 Preserve all existing items in arrays unless the user asked to edit/remove them. Use academic PRISMA 2020 terminology.`;
