@@ -10,12 +10,16 @@
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
   <!-- LZ-String para compressão de URL na nuvem sem servidor -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/lz-string/1.5.0/lz-string.min.js"></script>
+  <!-- Google Fonts (Poppins, Inter, Roboto, Merriweather) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Merriweather:wght@400;700&family=Poppins:wght@400;600;700&family=Roboto:wght@400;500;700&display=swap" rel="stylesheet">
   <!-- Estilos personalizados -->
   <link rel="stylesheet" href="styles.css">
 </head>
 <body class="bg-slate-200 text-slate-800 antialiased min-h-screen flex flex-col font-sans">
 
-  <!-- BARRA DE NAVEGAÇÃO SUPERIOR (Versão: Mark 4 - 2026-12-09) -->
+  <!-- BARRA DE NAVEGAÇÃO SUPERIOR (Versão: Mark 4.2 - 2026-12-09) -->
   <header class="bg-white border-b border-slate-300 sticky top-0 z-40 shadow-sm">
     <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-4 lg:px-5 h-14 flex items-center justify-between">
       <div class="flex items-center space-x-3">
@@ -25,7 +29,7 @@
         <div>
           <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight flex items-center gap-2">
             PRISMA 2020 Flowchart
-            <span id="app-version-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold border border-slate-200 tracking-wide">Mark 4</span>
+            <span id="app-version-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold border border-slate-200 tracking-wide">Mark 4.2</span>
           </h1>
           <p class="text-[11px] text-slate-500">Systematic Reviews Flow Diagram • Interactive & Cloud-Synced</p>
         </div>
@@ -125,7 +129,7 @@
         </button>
 
         <!-- Identificador Discreto de Versão no Canto Superior Direito -->
-        <span class="hidden sm:inline-block text-[10px] font-mono font-medium text-slate-400 pl-1 select-none" title="Versão atual da aplicação">Mark 4</span>
+        <span class="hidden sm:inline-block text-[10px] font-mono font-medium text-slate-400 pl-1 select-none" title="Versão atual da aplicação">Mark 4.2</span>
       </div>
     </div>
   </header>
@@ -179,6 +183,176 @@
                 <option value="modern_blue">Modern Slate Blue</option>
                 <option value="scientific_teal">Scientific Petrol & Teal</option>
               </select>
+            </div>
+          </div>
+
+          <!-- Presets Visuais Salvos (Ex: Canva vs Word) -->
+          <div class="p-2.5 bg-indigo-50/70 rounded-lg border border-indigo-200/80 space-y-1.5">
+            <div class="flex items-center justify-between">
+              <label class="text-[11px] font-bold text-indigo-900 flex items-center gap-1.5">
+                <i class="fa-solid fa-swatchbook text-indigo-600"></i>
+                <span>Meus Temas Salvos (Presets)</span>
+              </label>
+              <span class="text-[10px] text-indigo-600 font-medium">Canva • Word • Artigo</span>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <select id="opt-stylePreset" class="flex-1 min-w-0 text-xs font-medium border border-indigo-200 rounded-lg px-2 py-1.5 bg-white text-slate-800 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                <option value="">Selecionar preset salvo...</option>
+              </select>
+              <button type="button" id="btn-save-preset" title="Salvar estilo visual atual como novo tema/preset" class="shrink-0 px-2.5 py-1.5 text-[11px] font-semibold rounded-lg text-white bg-indigo-600 hover:bg-indigo-700 transition flex items-center gap-1">
+                <i class="fa-solid fa-plus text-[10px]"></i> Salvar
+              </button>
+              <button type="button" id="btn-del-preset" title="Excluir preset selecionado" class="shrink-0 px-2 py-1.5 text-[11px] font-semibold rounded-lg text-rose-600 bg-white hover:bg-rose-50 border border-rose-200 transition">
+                <i class="fa-solid fa-trash-can text-[10px]"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tipografia, Cantos & Transparência -->
+          <div class="space-y-2.5 pb-3 border-b border-slate-100">
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Font Family</label>
+                <select id="opt-fontFamily" class="w-full text-xs font-medium border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <option value="system" selected>Arial / System (PRISMA)</option>
+                  <option value="poppins">Poppins (Modern)</option>
+                  <option value="inter">Inter (Clean Sans)</option>
+                  <option value="roboto">Roboto (Academic)</option>
+                  <option value="times">Times New Roman (Serif)</option>
+                  <option value="merriweather">Merriweather (Editorial)</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 mb-1">Font Size & Border</label>
+                <div class="grid grid-cols-2 gap-1.5">
+                  <select id="opt-fontSize" title="Text Font Size" class="w-full text-xs font-medium border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <option value="9">9 px</option>
+                    <option value="10" selected>10 px</option>
+                    <option value="11">11 px</option>
+                  </select>
+                  <select id="opt-borderWidth" title="Box Border Thickness" class="w-full text-xs font-medium border border-slate-300 rounded-lg px-2 py-1.5 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                    <option value="0.8">0.8 px</option>
+                    <option value="1" selected>1.0 px</option>
+                    <option value="1.5">1.5 px</option>
+                    <option value="2">2.0 px</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Personalização Completa de Cores -->
+            <div class="space-y-2 p-2.5 bg-slate-50 rounded-lg border border-slate-200">
+              <div class="flex items-center justify-between gap-1.5">
+                <label class="text-xs font-bold text-slate-700 flex items-center gap-1.5">
+                  <i class="fa-solid fa-palette text-indigo-500"></i>
+                  <span>Cores Personalizadas</span>
+                </label>
+                <div class="flex items-center gap-1">
+                  <button type="button" id="btn-toggle-dark-diagram" title="Alternar rapidamente entre modo claro e modo escuro (ideal para slides escuros no Canva)" class="px-2 py-0.5 text-[10px] font-semibold text-white bg-slate-800 hover:bg-slate-900 border border-slate-700 rounded-md transition flex items-center gap-1">
+                    <i id="icon-dark-diagram" class="fa-solid fa-moon text-[9px] text-amber-300"></i>
+                    <span id="txt-dark-diagram">Modo Escuro</span>
+                  </button>
+                  <button type="button" id="btn-reset-all-colors" title="Restaurar todas as cores para o padrão do tema" class="px-2 py-0.5 text-[10px] font-semibold text-slate-600 bg-white hover:bg-slate-100 border border-slate-300 rounded-md transition">Tema</button>
+                </div>
+              </div>
+
+              <!-- Cor da Fonte -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[11px] font-semibold text-slate-600">Cor da Fonte (Texto)</label>
+                  <span id="lbl-textColor" class="text-[10px] font-mono font-semibold text-slate-500">Padrão do tema</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input type="color" id="opt-textColor" value="#014e62" title="Escolher cor da fonte" class="w-7 h-7 p-0.5 border border-slate-300 rounded-md bg-white cursor-pointer shrink-0">
+                  <input type="text" id="inp-textColorHex" placeholder="#014E62" maxlength="7" class="w-20 text-[11px] font-mono uppercase border border-slate-300 rounded-md px-2 py-1 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <button type="button" data-color="#014E62" title="Petrol (#014E62)" class="btn-text-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#014E62;"></button>
+                  <button type="button" data-color="#000000" title="Preto (#000000)" class="btn-text-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#000000;"></button>
+                  <button type="button" data-color="#334155" title="Slate (#334155)" class="btn-text-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#334155;"></button>
+                  <button type="button" data-color="#FFFFFF" title="Branco (#FFFFFF)" class="btn-text-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#FFFFFF;"></button>
+                  <button type="button" id="btn-reset-textColor" title="Cor padrão do tema" class="ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 bg-white hover:bg-slate-100 border border-slate-300 rounded transition">Tema</button>
+                </div>
+              </div>
+
+              <!-- Cor da Borda e Setas -->
+              <div>
+                <div class="flex items-center justify-between mb-1">
+                  <label class="text-[11px] font-semibold text-slate-600">Cor das Bordas e Setas</label>
+                  <span id="lbl-borderColor" class="text-[10px] font-mono font-semibold text-slate-500">Padrão do tema</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input type="color" id="opt-borderColor" value="#014e62" title="Escolher cor das bordas e setas" class="w-7 h-7 p-0.5 border border-slate-300 rounded-md bg-white cursor-pointer shrink-0">
+                  <input type="text" id="inp-borderColorHex" placeholder="#014E62" maxlength="7" class="w-20 text-[11px] font-mono uppercase border border-slate-300 rounded-md px-2 py-1 bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+                  <button type="button" data-target-opt="borderColor" data-color="#014E62" title="Petrol (#014E62)" class="btn-custom-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#014E62;"></button>
+                  <button type="button" data-target-opt="borderColor" data-color="#00ADA0" title="Teal (#00ADA0)" class="btn-custom-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#00ADA0;"></button>
+                  <button type="button" data-target-opt="borderColor" data-color="#000000" title="Preto (#000000)" class="btn-custom-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#000000;"></button>
+                  <button type="button" data-target-opt="borderColor" data-color="#2563EB" title="Azul (#2563EB)" class="btn-custom-color-preset w-5 h-5 rounded border border-slate-300 shrink-0 hover:scale-110 transition" style="background-color:#2563EB;"></button>
+                  <button type="button" data-reset-opt="borderColor" title="Cor padrão do tema" class="btn-reset-custom-color ml-auto px-1.5 py-0.5 text-[10px] font-semibold text-slate-500 bg-white hover:bg-slate-100 border border-slate-300 rounded transition">Tema</button>
+                </div>
+              </div>
+
+              <!-- Fundo das Caixas e Cabeçalhos -->
+              <div class="grid grid-cols-2 gap-2 pt-1 border-t border-slate-200/70">
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Fundo Caixas Principais</label>
+                  <div class="flex items-center gap-1">
+                    <input type="color" id="opt-boxBgColor" value="#ffffff" class="w-6 h-6 p-0.5 border border-slate-300 rounded bg-white cursor-pointer shrink-0">
+                    <input type="text" id="inp-boxBgColorHex" placeholder="#FFFFFF" maxlength="7" class="w-full text-[10px] font-mono uppercase border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Fundo Outros Métodos</label>
+                  <div class="flex items-center gap-1">
+                    <input type="color" id="opt-otherBoxBgColor" value="#e8eaec" class="w-6 h-6 p-0.5 border border-slate-300 rounded bg-white cursor-pointer shrink-0">
+                    <input type="text" id="inp-otherBoxBgColorHex" placeholder="#E8EAEC" maxlength="7" class="w-full text-[10px] font-mono uppercase border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Cabeçalho Principal</label>
+                  <div class="flex items-center gap-1">
+                    <input type="color" id="opt-headerDbBg" value="#014e62" class="w-6 h-6 p-0.5 border border-slate-300 rounded bg-white cursor-pointer shrink-0">
+                    <input type="text" id="inp-headerDbBgHex" placeholder="#014E62" maxlength="7" class="w-full text-[10px] font-mono uppercase border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Cabeçalho Outros</label>
+                  <div class="flex items-center gap-1">
+                    <input type="color" id="opt-headerOtherBg" value="#00ada0" class="w-6 h-6 p-0.5 border border-slate-300 rounded bg-white cursor-pointer shrink-0">
+                    <input type="text" id="inp-headerOtherBgHex" placeholder="#00ADA0" maxlength="7" class="w-full text-[10px] font-mono uppercase border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  </div>
+                </div>
+                <div class="col-span-2">
+                  <label class="block text-[10px] font-semibold text-slate-600 mb-0.5">Fundo das Etapas Laterais (Identificação / Triagem / Incluídos)</label>
+                  <div class="flex items-center gap-1.5">
+                    <input type="color" id="opt-stageBadgeBg" value="#e8eaec" class="w-6 h-6 p-0.5 border border-slate-300 rounded bg-white cursor-pointer shrink-0">
+                    <input type="text" id="inp-stageBadgeBgHex" placeholder="#E8EAEC" maxlength="7" class="w-24 text-[10px] font-mono uppercase border border-slate-300 rounded px-1.5 py-0.5 bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-xs font-semibold text-slate-600">Box Corner Radius</label>
+                <span id="lbl-boxRadius" class="text-[11px] font-mono font-semibold text-indigo-600">0 px</span>
+              </div>
+              <input type="range" id="opt-boxRadius" min="0" max="16" step="1" value="0" class="w-full h-1.5 bg-slate-200 rounded-lg appearance-none cursor-pointer accent-indigo-600">
+            </div>
+
+            <div class="grid grid-cols-1 gap-1.5 text-xs pt-0.5">
+              <label class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 border border-slate-100 cursor-pointer">
+                <div>
+                  <span class="font-medium text-slate-700">Transparent Outer Background (PNG/SVG)</span>
+                  <span class="block text-[10px] text-slate-400">Removes the overall white canvas background on export</span>
+                </div>
+                <input type="checkbox" id="chk-transparentBg" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+              </label>
+              <label class="flex items-center justify-between p-2 rounded-lg hover:bg-slate-50 border border-slate-100 cursor-pointer">
+                <div>
+                  <span class="font-medium text-slate-700">Transparent Box Interiors</span>
+                  <span class="block text-[10px] text-slate-400">Removes the white fill inside boxes (keeps borders & text)</span>
+                </div>
+                <input type="checkbox" id="chk-transparentBoxes" class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500">
+              </label>
             </div>
           </div>
 
@@ -644,13 +818,22 @@
     <!-- COLUNA DA DIREITA: PREVIEW DO FLUXOGRAMA (Área expandida e fixa ao rolar) -->
     <div class="lg:col-span-7 xl:col-span-8 flex flex-col space-y-2.5 lg:sticky lg:top-[68px]">
       
-      <!-- Barra de Controle do Visualizador com Pan & Zoom Hints -->
-      <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-4 py-2 flex items-center justify-between">
+      <!-- Barra de Controle do Visualizador com Abas (Fluxograma vs Gráficos) e Pan & Zoom -->
+      <div class="bg-white rounded-xl shadow-sm border border-slate-200 px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center space-x-2">
-          <span class="text-xs font-semibold text-slate-700 uppercase tracking-wider">Preview (PRISMA 2020)</span>
-          <span class="text-[11px] text-indigo-600 font-medium hidden sm:inline">• 👆 Clique numa caixa para editar • ✋ Arraste • 🔍 Zoom</span>
+          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button type="button" id="btn-view-diagram" class="px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-xs transition flex items-center gap-1.5">
+              <i class="fa-solid fa-sitemap text-[11px]"></i>
+              <span>Fluxograma</span>
+            </button>
+            <button type="button" id="btn-view-charts" class="px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+              <i class="fa-solid fa-chart-pie text-[11px]"></i>
+              <span>Gráficos & Funil</span>
+            </button>
+          </div>
+          <span id="preview-hint-text" class="text-[11px] text-indigo-600 font-medium hidden xl:inline">• 👆 Clique numa caixa para editar • ✋ Arraste • 🔍 Zoom</span>
         </div>
-        <div class="flex items-center space-x-1.5">
+        <div id="diagram-zoom-controls" class="flex items-center space-x-1.5">
           <button id="btn-zoom-in" title="Zoom In (+)" class="p-1.5 text-slate-600 hover:text-indigo-600 hover:bg-slate-100 rounded-lg transition">
             <i class="fa-solid fa-magnifying-glass-plus text-xs"></i>
           </button>
@@ -672,6 +855,145 @@
         <div id="diagram-container" class="absolute left-0 top-0 origin-top-left transition-none">
           <!-- O SVG é inserido e atualizado aqui dinamicamente pelo renderizador -->
           <svg id="prisma-svg" xmlns="http://www.w3.org/2000/svg" class="drop-shadow-sm bg-white"></svg>
+        </div>
+      </div>
+
+      <!-- Painel de Gráficos Analíticos (Pizza, Funil e Motivos de Exclusão) -->
+      <div id="charts-viewport" class="hidden space-y-4 min-h-[640px] max-h-[calc(100vh-140px)] overflow-y-auto pr-1">
+        <!-- Gráfico 1: Pizza / Rosca das Bases de Dados -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-chart-pie text-teal-600"></i>
+                <span>Distribuição por Base de Dados</span>
+              </h3>
+              <p class="text-[11px] text-slate-500">Proporção de registros identificados em cada fonte</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="chk-chart-pie-other" class="w-3.5 h-3.5 text-indigo-600 rounded">
+                <span>+ Outros Métodos</span>
+              </label>
+              <select id="opt-chart-pie-type" class="text-[11px] font-semibold border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-700">
+                <option value="donut" selected>Rosca (Donut)</option>
+                <option value="pie">Pizza (Pie)</option>
+              </select>
+              <button type="button" class="btn-export-chart-svg px-2 py-1 text-[11px] font-semibold rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition" data-chart="chart-pie-svg" data-name="PRISMA_Databases_Chart">SVG</button>
+              <button type="button" class="btn-export-chart-png px-2 py-1 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition" data-chart="chart-pie-svg" data-name="PRISMA_Databases_Chart">PNG</button>
+            </div>
+          </div>
+          <div id="chart-pie-wrap" class="p-4 flex justify-center overflow-x-auto bg-white">
+            <svg id="chart-pie-svg" xmlns="http://www.w3.org/2000/svg" class="max-w-full h-auto"></svg>
+          </div>
+          <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-table text-teal-600"></i>
+                <span>Tabela de Dados para o Canva (Gráfico de Pizza / Rosca)</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="btn-copy-canva-table px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1" data-table="pie">
+                  <i class="fa-solid fa-copy text-[10px]"></i> Copiar p/ Canva
+                </button>
+                <button type="button" class="btn-csv-canva-table px-2.5 py-1 text-[11px] font-semibold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition flex items-center gap-1" data-table="pie">
+                  <i class="fa-solid fa-file-csv text-[10px] text-emerald-600"></i> CSV Canva
+                </button>
+              </div>
+            </div>
+            <div id="table-pie-container" class="overflow-x-auto"></div>
+            <p class="text-[10px] text-slate-500">No Canva: adicione um gráfico de <strong>Pizza</strong> ou <strong>Rosca</strong>, clique na célula <strong>A1</strong> da tabela de dados do Canva e cole (<code>Ctrl+V</code>) — os números vão puros (sem "n =" ou pontos) para o Canva ler corretamente.</p>
+          </div>
+        </div>
+
+        <!-- Gráfico 2: Funil de Seleção PRISMA -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-filter text-indigo-600"></i>
+                <span>Funil de Seleção dos Estudos</span>
+              </h3>
+              <p class="text-[11px] text-slate-500">Da identificação inicial até os estudos incluídos na revisão</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 bg-white px-2 py-1 rounded-md border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="chk-chart-funnel-other" checked class="w-3.5 h-3.5 text-indigo-600 rounded">
+                <span>Incluir Outros (+n)</span>
+              </label>
+              <select id="opt-chart-funnel-scale" class="text-[11px] font-semibold border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-700">
+                <option value="visual" selected>Escala Visual (Log)</option>
+                <option value="linear">Escala Linear (%)</option>
+              </select>
+              <button type="button" class="btn-export-chart-svg px-2 py-1 text-[11px] font-semibold rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition" data-chart="chart-funnel-svg" data-name="PRISMA_Selection_Funnel">SVG</button>
+              <button type="button" class="btn-export-chart-png px-2 py-1 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition" data-chart="chart-funnel-svg" data-name="PRISMA_Selection_Funnel">PNG</button>
+            </div>
+          </div>
+          <div id="chart-funnel-wrap" class="p-4 flex justify-center overflow-x-auto bg-white">
+            <svg id="chart-funnel-svg" xmlns="http://www.w3.org/2000/svg" class="max-w-full h-auto"></svg>
+          </div>
+          <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-table text-indigo-600"></i>
+                <span>Tabela de Dados para o Canva (Gráfico de Funil / Barras)</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="btn-copy-canva-table px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1" data-table="funnel">
+                  <i class="fa-solid fa-copy text-[10px]"></i> Copiar p/ Canva
+                </button>
+                <button type="button" class="btn-csv-canva-table px-2.5 py-1 text-[11px] font-semibold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition flex items-center gap-1" data-table="funnel">
+                  <i class="fa-solid fa-file-csv text-[10px] text-emerald-600"></i> CSV Canva
+                </button>
+              </div>
+            </div>
+            <div id="table-funnel-container" class="overflow-x-auto"></div>
+            <p class="text-[10px] text-slate-500">No Canva: insira um gráfico de <strong>Funil</strong> (ou <strong>Barras Horizontais</strong>), clique na célula <strong>A1</strong> e cole (<code>Ctrl+V</code>) ou suba o arquivo CSV.</p>
+          </div>
+        </div>
+
+        <!-- Gráfico 3: Motivos de Exclusão -->
+        <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
+          <div class="px-4 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
+                <i class="fa-solid fa-chart-bar text-rose-600"></i>
+                <span>Motivos de Exclusão de Relatórios</span>
+              </h3>
+              <p class="text-[11px] text-slate-500">Comparação quantitativa dos critérios de exclusão</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <select id="opt-chart-reasons-scope" class="text-[11px] font-semibold border border-slate-300 rounded-md px-2 py-1 bg-white text-slate-700">
+                <option value="all" selected>Todos Combinados</option>
+                <option value="eligibility">Apenas Elegibilidade (DB)</option>
+                <option value="extraction">Apenas Extração de Dados</option>
+                <option value="other">Apenas Outros Métodos</option>
+              </select>
+              <button type="button" class="btn-export-chart-svg px-2 py-1 text-[11px] font-semibold rounded-md bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition" data-chart="chart-reasons-svg" data-name="PRISMA_Exclusion_Reasons">SVG</button>
+              <button type="button" class="btn-export-chart-png px-2 py-1 text-[11px] font-semibold rounded-md bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200 transition" data-chart="chart-reasons-svg" data-name="PRISMA_Exclusion_Reasons">PNG</button>
+            </div>
+          </div>
+          <div id="chart-reasons-wrap" class="p-4 flex justify-center overflow-x-auto bg-white">
+            <svg id="chart-reasons-svg" xmlns="http://www.w3.org/2000/svg" class="max-w-full h-auto"></svg>
+          </div>
+          <div class="px-4 py-3 bg-slate-50/80 border-t border-slate-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="text-[11px] font-bold text-slate-700 flex items-center gap-1.5">
+                <i class="fa-solid fa-table text-rose-600"></i>
+                <span>Tabela de Dados para o Canva (Barras / Pizza)</span>
+              </span>
+              <div class="flex items-center gap-1.5">
+                <button type="button" class="btn-copy-canva-table px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition flex items-center gap-1" data-table="reasons">
+                  <i class="fa-solid fa-copy text-[10px]"></i> Copiar p/ Canva
+                </button>
+                <button type="button" class="btn-csv-canva-table px-2.5 py-1 text-[11px] font-semibold rounded-md bg-white hover:bg-slate-100 text-slate-700 border border-slate-300 transition flex items-center gap-1" data-table="reasons">
+                  <i class="fa-solid fa-file-csv text-[10px] text-emerald-600"></i> CSV Canva
+                </button>
+              </div>
+            </div>
+            <div id="table-reasons-container" class="overflow-x-auto"></div>
+            <p class="text-[10px] text-slate-500">No Canva: insira um gráfico de <strong>Barras Horizontais</strong>, clique em <strong>A1</strong> e cole (<code>Ctrl+V</code>) para gerar o gráfico editável no Canva.</p>
+          </div>
         </div>
       </div>
 
@@ -870,6 +1192,77 @@
           Close
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- ASSISTENTE INTERNO DE TEXTO E VOZ (LINGUAGEM NATURAL) -->
+  <button id="btn-ai-chat-toggle" title="Assistente por Texto e Voz (Linguagem Natural)" class="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold text-white bg-gradient-to-r from-indigo-600 to-teal-600 hover:from-indigo-700 hover:to-teal-700 shadow-lg hover:shadow-xl active:scale-95 transition">
+    <i class="fa-solid fa-wand-magic-sparkles text-sm"></i>
+    <span>Assistente (Voz / Texto)</span>
+  </button>
+
+  <div id="ai-chat-panel" class="hidden fixed bottom-20 right-5 z-50 w-[360px] max-w-[calc(100vw-24px)] bg-white rounded-2xl shadow-2xl border border-slate-200 flex flex-col overflow-hidden animate-scaleUp" style="max-height: 75vh;">
+    <!-- Cabeçalho do Chat -->
+    <div class="bg-gradient-to-r from-slate-900 to-indigo-900 px-4 py-3 text-white flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <div class="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center">
+          <i class="fa-solid fa-microphone-lines text-teal-300 text-xs"></i>
+        </div>
+        <div>
+          <h4 class="text-xs font-bold leading-tight">Assistente PRISMA</h4>
+          <p class="text-[10px] text-slate-300">Comandos por voz ou texto em linguagem natural</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-1">
+        <button id="btn-ai-tts-toggle" title="Ativar/desativar resposta por voz" class="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition text-xs">
+          <i id="icon-ai-tts" class="fa-solid fa-volume-xmark"></i>
+        </button>
+        <button id="btn-ai-settings-toggle" title="Configurar chave Gemini API (opcional para comandos avançados)" class="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition text-xs">
+          <i class="fa-solid fa-gear"></i>
+        </button>
+        <button id="btn-ai-chat-close" title="Fechar" class="p-1.5 text-slate-300 hover:text-white rounded-lg hover:bg-white/10 transition text-xs">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- Configuração Opcional Gemini API -->
+    <div id="ai-chat-settings" class="hidden px-3.5 py-2.5 bg-slate-50 border-b border-slate-200 space-y-1.5">
+      <label class="block text-[10px] font-bold text-slate-600 uppercase tracking-wider">Gemini API Key (Opcional — IA avançada p/ CSS e frases livres)</label>
+      <div class="flex items-center gap-1.5">
+        <input type="password" id="inp-gemini-key" placeholder="AIza..." class="flex-1 text-xs font-mono border border-slate-300 rounded-md px-2 py-1 bg-white focus:ring-1 focus:ring-indigo-500 focus:outline-none">
+        <button id="btn-save-gemini-key" class="px-2.5 py-1 text-[11px] font-semibold rounded-md bg-indigo-600 hover:bg-indigo-700 text-white transition">Salvar</button>
+      </div>
+      <p class="text-[10px] text-slate-500">Salva apenas no seu navegador. Sem chave, o modo local já entende comandos de cores, fontes, temas, números, motivos e tradução offline!</p>
+    </div>
+
+    <!-- Mensagens -->
+    <div id="ai-chat-messages" class="flex-1 overflow-y-auto p-3 space-y-2.5 bg-slate-50/60 text-xs" style="min-height: 220px; max-height: 340px;">
+      <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-slate-700 shadow-2xs space-y-1">
+        <div class="font-bold text-indigo-700 text-[11px]">Olá! Como posso ajustar seu diagrama?</div>
+        <p class="text-[11px] text-slate-600 leading-relaxed">
+          Fale no microfone ou digite, por exemplo: <em>"modo escuro com fundo transparente"</em>, <em>"fonte Poppins cor #014E62 cantos 10"</em>, <em>"PubMed 700"</em>, <em>"adicionar motivo na extração Sem dados 5"</em> ou <em>"traduzir para português"</em>.
+        </p>
+      </div>
+    </div>
+
+    <!-- Atalhos Rápidos -->
+    <div class="px-3 py-1.5 bg-white border-t border-slate-100 flex flex-wrap gap-1">
+      <button type="button" class="btn-ai-quick px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 transition" data-cmd="ativar modo escuro com fundo transparente">🌙 Modo escuro</button>
+      <button type="button" class="btn-ai-quick px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 transition" data-cmd="fonte Poppins cor #014E62 cantos 10">✨ Poppins #014E62</button>
+      <button type="button" class="btn-ai-quick px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 transition" data-cmd="traduzir para português">🇧🇷 Português</button>
+      <button type="button" class="btn-ai-quick px-2 py-0.5 text-[10px] font-semibold rounded-full bg-slate-100 hover:bg-indigo-50 hover:text-indigo-700 text-slate-600 border border-slate-200 transition" data-cmd="abrir gráficos">📊 Gráficos</button>
+    </div>
+
+    <!-- Barra de Entrada (Texto + Microfone) -->
+    <div class="p-2.5 bg-white border-t border-slate-200 flex items-center gap-1.5">
+      <button type="button" id="btn-ai-voice" title="Falar comando por voz" class="shrink-0 w-9 h-9 rounded-xl bg-slate-100 hover:bg-rose-50 text-slate-700 hover:text-rose-600 border border-slate-300 flex items-center justify-center transition">
+        <i id="icon-ai-voice" class="fa-solid fa-microphone text-sm"></i>
+      </button>
+      <input type="text" id="inp-ai-chat" placeholder="Digite ou fale o que quer mudar..." class="flex-1 text-xs border border-slate-300 rounded-xl px-3 py-2 bg-slate-50 focus:bg-white focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+      <button type="button" id="btn-ai-send" title="Enviar comando" class="shrink-0 w-9 h-9 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center transition">
+        <i class="fa-solid fa-paper-plane text-xs"></i>
+      </button>
     </div>
   </div>
 
