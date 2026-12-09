@@ -1,11 +1,11 @@
 {
   "version": 2,
   "activeProject": "revisao-nathan",
-  "updatedAt": "2026-12-09T09:40:09.422Z",
+  "updatedAt": "2026-12-09T09:40:35.992Z",
   "projects": {
     "revisao-nathan": {
       "id": "revisao-nathan",
-      "savedAt": "2026-12-09T09:40:09.422Z",
+      "savedAt": "2026-12-09T09:40:35.992Z",
       "state": {
         "options": {
           "lang": "en",
@@ -18,7 +18,7 @@
           "otherBoxBgColor": "#1D3A2D",
           "headerDbBg": "",
           "headerOtherBg": "",
-          "stageBadgeBg": "",
+          "stageBadgeBg": "#E8EAEC",
           "boxRadius": 10,
           "borderWidth": 1.5,
           "transparentBg": true,
