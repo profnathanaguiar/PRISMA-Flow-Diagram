@@ -1,0 +1,81 @@
+{
+  "version": 2,
+  "activeProject": "revisao-nathan",
+  "updatedAt": "2026-12-09T08:20:00.000Z",
+  "projects": {
+    "revisao-nathan": {
+      "id": "revisao-nathan",
+      "savedAt": "2026-12-09T08:20:00.000Z",
+      "state": {
+        "options": {
+          "lang": "en",
+          "theme": "scientific_teal",
+          "previous": false,
+          "other": true,
+          "dbDetail": true,
+          "regDetail": false,
+          "dataExtraction": true,
+          "metaAnalysis": false,
+          "hideZero": true,
+          "includeNew": false,
+          "showFootnotes": false
+        },
+        "data": {
+          "previous_studies": 0,
+          "previous_reports": 0,
+          "database_results": 3594,
+          "register_results": 0,
+          "databases": [
+            { "name": "PubMed", "count": 672 },
+            { "name": "Embase", "count": 636 },
+            { "name": "Scopus", "count": 511 },
+            { "name": "Web of Science", "count": 575 },
+            { "name": "CENTRAL", "count": 1200 }
+          ],
+          "registers": [],
+          "website_results": 0,
+          "organisation_results": 0,
+          "citations_results": 10,
+          "duplicates": 1086,
+          "excluded_automatic": 0,
+          "excluded_other": 0,
+          "records_screened": 2508,
+          "records_excluded": 2377,
+          "screening_reasons": [],
+          "dbr_sought_reports": 131,
+          "dbr_notretrieved_reports": 0,
+          "dbr_assessed": 131,
+          "dbr_reasons": [
+            { "reason": "Wrong publication type", "count": 22 },
+            { "reason": "Wrong study design", "count": 11 },
+            { "reason": "Wrong population", "count": 25 },
+            { "reason": "Wrong intervention", "count": 2 },
+            { "reason": "Wrong outcome", "count": 17 }
+          ],
+          "dbr_extraction_assessed": 54,
+          "extraction_reasons": [
+            { "reason": "Insufficient data*", "count": 33 },
+            { "reason": "Wrong study design", "count": 7 },
+            { "reason": "Wrong population", "count": 2 },
+            { "reason": "Wrong outcome", "count": 2 }
+          ],
+          "other_sought_reports": 10,
+          "other_notretrieved_reports": 0,
+          "other_assessed": 10,
+          "other_reasons": [
+            { "reason": "Insufficient data*", "count": 6 },
+            { "reason": "Wrong study design", "count": 1 },
+            { "reason": "Wrong population", "count": 1 },
+            { "reason": "Wrong outcome", "count": 2 }
+          ],
+          "new_studies": 10,
+          "new_reports": 10,
+          "total_studies": 10,
+          "total_reports": 10,
+          "total_studies_ma": 0,
+          "total_reports_ma": 0
+        }
+      }
+    }
+  }
+}

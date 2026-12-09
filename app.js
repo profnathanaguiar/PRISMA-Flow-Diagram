@@ -1,16 +1,16 @@
 /**
- * PRISMA 2020 Flowchart Generator • Version: Mark 3.4 (2026-10-23)
+ * PRISMA 2020 Flowchart Generator • Version: Mark 4 (2026-12-09)
  * Versioning rule: Same day -> Mark 3.1, 3.2, 3.3, 3.4... | Different days -> Mark 4, Mark 5...
  * Modern Standalone Web App for PRISMA 2020 Flow Diagrams
  * Designed for Nathan - Systematic Review
  * Compliant with Cochrane Handbook (4.6.1), PRISMA 2020 & MECIR (C44)
  */
 
-// GLOBAL APPLICATION STATE
+// GLOBAL APPLICATION STATE (Default initialized with Nathan's Systematic Review data)
 const state = {
   options: {
     lang: 'en', // Default English as requested for research
-    theme: 'official', // 'official', 'classic', 'modern_blue', 'scientific_teal'
+    theme: 'scientific_teal', // 'official', 'classic', 'modern_blue', 'scientific_teal'
     previous: false,
     other: true,
     dbDetail: true,
@@ -24,56 +24,57 @@ const state = {
   data: {
     previous_studies: 0,
     previous_reports: 0,
-    database_results: 1250,
+    database_results: 3594,
     register_results: 0,
     databases: [
-      { name: "PubMed / MEDLINE", count: 520 },
-      { name: "Embase", count: 430 },
-      { name: "Cochrane Library", count: 180 },
-      { name: "Scopus", count: 120 }
+      { name: "PubMed", count: 672 },
+      { name: "Embase", count: 636 },
+      { name: "Scopus", count: 511 },
+      { name: "Web of Science", count: 575 },
+      { name: "CENTRAL", count: 1200 }
     ],
-    registers: [
-      { name: "ClinicalTrials.gov", count: 25 },
-      { name: "EU Clinical Trials", count: 10 }
-    ],
-    website_results: 45,
-    organisation_results: 20,
-    citations_results: 15,
-    duplicates: 340,
-    excluded_automatic: 25,
-    excluded_other: 10,
-    records_screened: 875,
-    records_excluded: 727,
-    screening_reasons: [
-      { reason: "Duplicates identified during screening", count: 15 },
-      { reason: "Ineligible study design or population", count: 712 }
-    ],
-    dbr_sought_reports: 148,
-    dbr_notretrieved_reports: 12,
-    dbr_assessed: 136,
+    registers: [],
+    website_results: 0,
+    organisation_results: 0,
+    citations_results: 10,
+    duplicates: 1086,
+    excluded_automatic: 0,
+    excluded_other: 0,
+    records_screened: 2508,
+    records_excluded: 2377,
+    screening_reasons: [],
+    dbr_sought_reports: 131,
+    dbr_notretrieved_reports: 0,
+    dbr_assessed: 131,
     dbr_reasons: [
-      { reason: "Incompatible population criteria", count: 32 },
-      { reason: "Intervention not assessed", count: 24 },
-      { reason: "Inappropriate study design (non-RCT)", count: 22 }
+      { reason: "Wrong publication type", count: 22 },
+      { reason: "Wrong study design", count: 11 },
+      { reason: "Wrong population", count: 25 },
+      { reason: "Wrong intervention", count: 2 },
+      { reason: "Wrong outcome", count: 17 }
     ],
-    dbr_extraction_assessed: 58,
+    dbr_extraction_assessed: 54,
     extraction_reasons: [
-      { reason: "Insufficient outcome data during extraction", count: 30 },
-      { reason: "Overlapping cohort / duplicate report", count: 20 }
+      { reason: "Insufficient data*", count: 33 },
+      { reason: "Wrong study design", count: 7 },
+      { reason: "Wrong population", count: 2 },
+      { reason: "Wrong outcome", count: 2 }
     ],
-    other_sought_reports: 80,
-    other_notretrieved_reports: 5,
-    other_assessed: 75,
+    other_sought_reports: 10,
+    other_notretrieved_reports: 0,
+    other_assessed: 10,
     other_reasons: [
-      { reason: "Inclusion criteria not met", count: 42 },
-      { reason: "Insufficient data for synthesis", count: 33 }
+      { reason: "Insufficient data*", count: 6 },
+      { reason: "Wrong study design", count: 1 },
+      { reason: "Wrong population", count: 1 },
+      { reason: "Wrong outcome", count: 2 }
     ],
-    new_studies: 8,
-    new_reports: 8,
-    total_studies: 8,
-    total_reports: 8,
-    total_studies_ma: 8,
-    total_reports_ma: 8
+    new_studies: 10,
+    new_reports: 10,
+    total_studies: 10,
+    total_reports: 10,
+    total_studies_ma: 0,
+    total_reports_ma: 0
   }
 };
 
@@ -262,9 +263,17 @@ function initApp() {
 }
 
 // =========================================================================
-// REAL CLOUD SYNC ENGINE (DUAL-REDUNDANT: KEYVALUE CLOUD + BYTEBIN)
-// Works across file:// (Local) and https://*.github.io (GitHub Pages)
+// REAL CLOUD SYNC ENGINE (PRIMARY: GITHUB REPOSITORY API -> prisma-data.json
+// WITH HONEST LEGACY FALLBACK)
+// Works reliably across file:// (Local) and https://*.github.io (GitHub Pages)
 // =========================================================================
+const DEFAULT_GH_CONFIG = {
+  owner: "profnathanaguiar",
+  repo: "PRISMA-Flow-Diagram",
+  branch: "main",
+  filePath: "prisma-data.json"
+};
+
 const CLOUD_KV_BASE = "https://keyvalue.immanuel.co/api/KeyVal";
 const CLOUD_APP_KEY = "fbgldz3q";
 const BYTEBIN_POST_URL = "https://bytebin.lucko.me/post";
@@ -275,6 +284,215 @@ let hasLocalSavedData = false;
 let lastLoadedTimestamp = 0;
 let cloudSyncTimeout = null;
 let isSyncingCloud = false;
+let lastKnownGitHubSha = null;
+
+function getGitHubSyncConfig() {
+  return {
+    owner: (localStorage.getItem("prisma2020_gh_owner") || DEFAULT_GH_CONFIG.owner).trim(),
+    repo: (localStorage.getItem("prisma2020_gh_repo") || DEFAULT_GH_CONFIG.repo).trim(),
+    branch: (localStorage.getItem("prisma2020_gh_branch") || DEFAULT_GH_CONFIG.branch).trim(),
+    filePath: (localStorage.getItem("prisma2020_gh_filepath") || DEFAULT_GH_CONFIG.filePath).trim(),
+    token: (localStorage.getItem("prisma2020_gh_token") || "").trim()
+  };
+}
+
+function saveGitHubSyncConfig(cfg) {
+  if (cfg.owner) localStorage.setItem("prisma2020_gh_owner", cfg.owner.trim());
+  if (cfg.repo) localStorage.setItem("prisma2020_gh_repo", cfg.repo.trim());
+  if (cfg.branch) localStorage.setItem("prisma2020_gh_branch", cfg.branch.trim());
+  if (cfg.filePath) localStorage.setItem("prisma2020_gh_filepath", cfg.filePath.trim());
+  if (typeof cfg.token === "string") {
+    if (cfg.token.trim()) {
+      localStorage.setItem("prisma2020_gh_token", cfg.token.trim());
+    } else {
+      localStorage.removeItem("prisma2020_gh_token");
+    }
+  }
+}
+
+function utf8ToBase64(str) {
+  const bytes = new TextEncoder().encode(str);
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary);
+}
+
+function base64ToUtf8(b64) {
+  const clean = String(b64 || "").replace(/\s+/g, "");
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return new TextDecoder().decode(bytes);
+}
+
+async function fetchGitHubStore() {
+  const cfg = getGitHubSyncConfig();
+  const headers = { "Accept": "application/vnd.github+json" };
+  if (cfg.token) {
+    headers["Authorization"] = `Bearer ${cfg.token}`;
+  }
+
+  // 1. Primary: GitHub Contents API (always returns latest commit immediately, CORS-enabled)
+  try {
+    const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.filePath}?ref=${encodeURIComponent(cfg.branch)}&_t=${Date.now()}`;
+    const res = await fetch(apiUrl, { method: "GET", headers, cache: "no-store" });
+    if (res.ok) {
+      const meta = await res.json();
+      if (meta && meta.content) {
+        const jsonText = base64ToUtf8(meta.content);
+        const parsed = JSON.parse(jsonText);
+        lastKnownGitHubSha = meta.sha || null;
+        return { store: parsed, sha: meta.sha || null, source: "github-api" };
+      }
+    } else if (res.status === 404) {
+      lastKnownGitHubSha = null;
+      return { store: null, sha: null, source: "github-api-404" };
+    }
+  } catch (e) {
+    console.warn("GitHub API fetch warning:", e);
+  }
+
+  // 2. Fallback: Relative ./prisma-data.json when served over HTTP(S) (e.g. GitHub Pages)
+  if (window.location.protocol === "http:" || window.location.protocol === "https:") {
+    try {
+      const localRes = await fetch(`./${cfg.filePath}?_t=${Date.now()}`, { cache: "no-store" });
+      if (localRes.ok) {
+        const parsed = await localRes.json();
+        return { store: parsed, sha: lastKnownGitHubSha, source: "pages-file" };
+      }
+    } catch (e) {
+      console.warn("Relative prisma-data.json fetch warning:", e);
+    }
+  }
+
+  return null;
+}
+
+function normalizeGitHubStore(rawStore) {
+  if (rawStore && rawStore.projects && typeof rawStore.projects === "object") {
+    return {
+      version: 2,
+      activeProject: rawStore.activeProject || "revisao-nathan",
+      updatedAt: rawStore.updatedAt || new Date().toISOString(),
+      projects: { ...rawStore.projects }
+    };
+  }
+  if (rawStore && (rawStore.state || (rawStore.options && rawStore.data))) {
+    const id = rawStore.id || "revisao-nathan";
+    const savedAt = rawStore.savedAt || new Date().toISOString();
+    const st = rawStore.state || rawStore;
+    return {
+      version: 2,
+      activeProject: id,
+      updatedAt: savedAt,
+      projects: {
+        [id]: { id, savedAt, state: st }
+      }
+    };
+  }
+  return {
+    version: 2,
+    activeProject: currentActiveProject || "revisao-nathan",
+    updatedAt: new Date().toISOString(),
+    projects: {}
+  };
+}
+
+async function pushProjectToGitHub(projId, payload, retryOnConflict = true) {
+  const cfg = getGitHubSyncConfig();
+  if (!cfg.token) {
+    return { ok: false, reason: "no_token", message: "Configure um GitHub Token na aba GitHub Sync para salvar na nuvem." };
+  }
+
+  // Fetch latest remote store & SHA so we merge cleanly and never lose other projects
+  const remote = await fetchGitHubStore();
+  const store = normalizeGitHubStore(remote ? remote.store : null);
+  const sha = remote ? remote.sha : lastKnownGitHubSha;
+
+  // Also include any local cloud projects that are newer than remote
+  const localProjects = scanAndListLocalProjects().filter(p => p.key.startsWith("prisma2020_cloud_"));
+  localProjects.forEach(lp => {
+    const existing = store.projects[lp.id];
+    const existingTs = existing?.savedAt ? new Date(existing.savedAt).getTime() : 0;
+    const localTs = lp.savedAt ? new Date(lp.savedAt).getTime() : 0;
+    if (!existing || localTs > existingTs) {
+      store.projects[lp.id] = {
+        id: lp.id,
+        savedAt: lp.savedAt || new Date().toISOString(),
+        state: lp.state
+      };
+    }
+  });
+
+  // Always write the project being saved right now
+  store.projects[projId] = payload;
+  store.activeProject = projId;
+  store.updatedAt = payload.savedAt || new Date().toISOString();
+
+  const contentB64 = utf8ToBase64(JSON.stringify(store, null, 2) + "\n");
+  const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.filePath}`;
+  const body = {
+    message: `Update PRISMA diagram data (${projId})`,
+    content: contentB64,
+    branch: cfg.branch
+  };
+  if (sha) {
+    body.sha = sha;
+  }
+
+  try {
+    const res = await fetch(apiUrl, {
+      method: "PUT",
+      headers: {
+        "Accept": "application/vnd.github+json",
+        "Authorization": `Bearer ${cfg.token}`,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify(body)
+    });
+
+    if (res.ok) {
+      const data = await res.json();
+      if (data?.content?.sha) {
+        lastKnownGitHubSha = data.content.sha;
+      }
+      return { ok: true, source: "github", commitUrl: data?.commit?.html_url || "" };
+    }
+
+    if (res.status === 409 && retryOnConflict) {
+      return await pushProjectToGitHub(projId, payload, false);
+    }
+
+    let errMsg = `Erro HTTP ${res.status}`;
+    try {
+      const errJson = await res.json();
+      if (errJson?.message) errMsg = `${res.status}: ${errJson.message}`;
+    } catch (e) {}
+    return { ok: false, reason: "api_error", status: res.status, message: errMsg };
+  } catch (err) {
+    return { ok: false, reason: "network_error", message: err?.message || "Erro de rede ao conectar ao GitHub." };
+  }
+}
+
+function updateGitHubModalStatus(type, text) {
+  const el = document.getElementById("gh-sync-status");
+  if (!el) return;
+  el.classList.remove("hidden");
+  if (type === "success") {
+    el.className = "text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg p-2.5";
+  } else if (type === "error") {
+    el.className = "text-xs font-medium text-rose-700 bg-rose-50 border border-rose-200 rounded-lg p-2.5";
+  } else if (type === "info") {
+    el.className = "text-xs font-medium text-indigo-700 bg-indigo-50 border border-indigo-200 rounded-lg p-2.5";
+  } else {
+    el.className = "text-xs font-medium text-amber-700 bg-amber-50 border border-amber-200 rounded-lg p-2.5";
+  }
+  el.innerHTML = text;
+}
 
 function sanitizeCloudKey(id) {
   return String(id || "revisao-nathan")
@@ -331,7 +549,7 @@ function updateCloudBadge(status, text) {
     badge.innerHTML = `<i class="fa-solid fa-cloud-arrow-up mr-1.5 animate-bounce text-indigo-500"></i><span>${text || "Sincronizando nuvem..."}</span>`;
   } else if (status === "synced") {
     badge.className = "flex items-center text-xs font-medium text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200 transition-all";
-    badge.innerHTML = `<i class="fa-solid fa-cloud mr-1.5 text-emerald-500"></i><span>${text || "Salvo na nuvem"}</span>`;
+    badge.innerHTML = `<i class="fa-solid fa-cloud mr-1.5 text-emerald-500"></i><span>${text || "Salvo no GitHub"}</span>`;
   } else if (status === "local") {
     badge.className = "flex items-center text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-full border border-amber-200 transition-all";
     badge.innerHTML = `<i class="fa-solid fa-hard-drive mr-1.5 text-amber-500"></i><span>${text || "Salvo localmente"}</span>`;
@@ -340,14 +558,37 @@ function updateCloudBadge(status, text) {
 
 async function syncProjectToCloud(projId, payload, options = { silent: true }) {
   const cleanId = (projId || currentActiveProject || "revisao-nathan").trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-");
+  const cfg = getGitHubSyncConfig();
+
+  isSyncingCloud = true;
+  updateCloudBadge("syncing", cfg.token ? "Enviando ao GitHub..." : "Sincronizando nuvem...");
+
+  // 1. PRIMARY: Direct GitHub Repository Sync (permanent, reliable, versioned)
+  if (cfg.token) {
+    const ghRes = await pushProjectToGitHub(cleanId, payload);
+    isSyncingCloud = false;
+    if (ghRes.ok) {
+      updateCloudBadge("synced", "Salvo no GitHub ☁️");
+      updateGitHubModalStatus("success", `<i class="fa-solid fa-circle-check mr-1"></i> Projeto <strong>${escapeHtml(cleanId)}</strong> salvo no repositório <strong>${escapeHtml(cfg.owner)}/${escapeHtml(cfg.repo)}</strong> (${new Date().toLocaleTimeString()}).`);
+      if (!options.silent) {
+        showToast(`☁️ Projeto '${cleanId}' salvo no GitHub (${cfg.filePath})!`);
+      }
+      return true;
+    } else {
+      updateCloudBadge("local", "Erro GitHub (salvo local)");
+      updateGitHubModalStatus("error", `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Falha ao enviar ao GitHub: ${escapeHtml(ghRes.message)}`);
+      if (!options.silent) {
+        showToast(`⚠️ Salvo localmente. Erro no GitHub: ${ghRes.message}`);
+      }
+      return false;
+    }
+  }
+
+  // 2. FALLBACK: Legacy KeyValue + Bytebin (ONLY report success if index metadata was actually saved!)
   const safeKey = sanitizeCloudKey(cleanId);
   const jsonPayload = JSON.stringify(payload);
 
-  isSyncingCloud = true;
-  updateCloudBadge("syncing", "Sincronizando nuvem...");
-
   try {
-    // 1. Upload full JSON to Bytebin (fast 1-request cloud document store)
     let bytebinKey = "";
     try {
       const bbRes = await fetch(BYTEBIN_POST_URL, {
@@ -361,18 +602,15 @@ async function syncProjectToCloud(projId, payload, options = { silent: true }) {
       }
     } catch (e) {}
 
-    // 2. Encode and split into URL-safe chunks for permanent KeyValue storage
     const encoded = encodeCloudSafe(jsonPayload);
     const chunks = [];
     for (let i = 0; i < encoded.length; i += CLOUD_CHUNK_SIZE) {
       chunks.push(encoded.slice(i, i + CLOUD_CHUNK_SIZE));
     }
 
-    const chunkPromises = chunks.map((chunk, idx) => kvSet(`p_${safeKey}_${idx}`, chunk));
-    const chunkResults = await Promise.all(chunkPromises);
+    const chunkResults = await Promise.all(chunks.map((chunk, idx) => kvSet(`p_${safeKey}_${idx}`, chunk)));
     const allChunksOk = chunkResults.every(Boolean);
 
-    // 3. Save project metadata
     const st = payload.state || payload;
     const totalArticles = (st.data?.database_results || 0) + (st.data?.register_results || 0);
     const savedAtMs = payload.savedAt ? new Date(payload.savedAt).getTime() : Date.now();
@@ -380,18 +618,22 @@ async function syncProjectToCloud(projId, payload, options = { silent: true }) {
       v: 1,
       id: cleanId,
       b: bytebinKey,
-      c: chunks.length,
+      c: allChunksOk ? chunks.length : 0,
       t: savedAtMs,
       n: totalArticles
     };
-    const metaSaved = await kvSet(`p_${safeKey}_meta`, encodeCloudSafe(JSON.stringify(metaObj)));
+    const metaSaved = (allChunksOk || bytebinKey)
+      ? await kvSet(`p_${safeKey}_meta`, encodeCloudSafe(JSON.stringify(metaObj)))
+      : false;
 
-    // 4. Update active project pointer & cloud project list
-    await kvSet("prisma_active_proj", encodeCloudSafe(cleanId));
-    await registerProjectInCloudIndex(cleanId);
+    if (metaSaved) {
+      await kvSet("prisma_active_proj", encodeCloudSafe(cleanId));
+      await registerProjectInCloudIndex(cleanId);
+    }
 
     isSyncingCloud = false;
-    if (metaSaved || bytebinKey) {
+    // IMPORTANT FIX: Never claim cloud sync succeeded unless metaSaved is genuinely true!
+    if (metaSaved) {
       updateCloudBadge("synced", "Salvo na nuvem ☁️");
       if (!options.silent) {
         showToast(`☁️ Projeto '${cleanId}' salvo e sincronizado na nuvem!`);
@@ -399,6 +641,9 @@ async function syncProjectToCloud(projId, payload, options = { silent: true }) {
       return true;
     } else {
       updateCloudBadge("local", "Salvo localmente");
+      if (!options.silent) {
+        showToast(`💾 Salvo localmente. Configure o Token do GitHub em "Nuvem" para sincronizar entre computadores.`);
+      }
       return false;
     }
   } catch (err) {
@@ -483,88 +728,164 @@ async function fetchProjectFromCloud(projId, preloadedMeta = null) {
   return null;
 }
 
-async function syncFromCloudOnStartup() {
-  updateCloudBadge("syncing", "Sincronizando nuvem...");
+async function syncFromCloudOnStartup(options = { forcePull: false, silent: false }) {
+  const cfg = getGitHubSyncConfig();
+  updateCloudBadge("syncing", "Verificando GitHub...");
   try {
-    // 1. Discover cloud active project and cloud project list
+    // 1. PRIMARY: Load prisma-data.json from GitHub repository (works with ZERO token for public repos!)
+    const ghResult = await fetchGitHubStore();
+    if (ghResult && ghResult.store) {
+      const store = normalizeGitHubStore(ghResult.store);
+      const remoteProjects = store.projects || {};
+      const remoteIds = Object.keys(remoteProjects);
+
+      let activeCloudPayload = null;
+      let activeCloudTime = 0;
+      const targetProjId = store.activeProject || currentActiveProject || "revisao-nathan";
+
+      remoteIds.forEach(pid => {
+        const proj = remoteProjects[pid];
+        if (!proj || !(proj.state || proj.data)) return;
+        const remoteTime = proj.savedAt ? new Date(proj.savedAt).getTime() : 0;
+        const localKey = `prisma2020_cloud_${pid}`;
+        let localTime = 0;
+        try {
+          const localRaw = localStorage.getItem(localKey);
+          if (localRaw) {
+            const localParsed = JSON.parse(localRaw);
+            localTime = localParsed.savedAt ? new Date(localParsed.savedAt).getTime() : 0;
+          }
+        } catch (e) {}
+
+        if (options.forcePull || !localTime || remoteTime > localTime) {
+          localStorage.setItem(localKey, JSON.stringify(proj));
+          if (pid === targetProjId || pid === currentActiveProject) {
+            activeCloudPayload = proj;
+            activeCloudTime = remoteTime || Date.now();
+          }
+        }
+      });
+
+      if (!activeCloudPayload && remoteProjects[targetProjId] && (options.forcePull || !hasLocalSavedData)) {
+        activeCloudPayload = remoteProjects[targetProjId];
+        activeCloudTime = activeCloudPayload.savedAt ? new Date(activeCloudPayload.savedAt).getTime() : Date.now();
+      }
+
+      if (activeCloudPayload && (options.forcePull || !hasLocalSavedData || activeCloudTime > lastLoadedTimestamp)) {
+        currentActiveProject = activeCloudPayload.id || targetProjId;
+        localStorage.setItem("prisma2020_active_project", currentActiveProject);
+        localStorage.setItem("prisma2020_nathan_state", JSON.stringify(activeCloudPayload));
+        lastLoadedTimestamp = activeCloudTime;
+        hasLocalSavedData = true;
+
+        updateActiveProjectLabel();
+        applyLoadedState(activeCloudPayload);
+        updateUrlHashFromState(activeCloudPayload);
+        renderSavedProjectsList();
+        renderHeaderProjectsList();
+        updateCloudBadge("synced", cfg.token ? "Sincronizado no GitHub ☁️" : "GitHub carregado ☁️");
+        if (!options.silent) {
+          showToast(`☁️ Dados de '${currentActiveProject}' sincronizados do GitHub!`);
+        }
+        document.getElementById("recovery-banner")?.classList.add("hidden");
+        return true;
+      } else if (hasLocalSavedData && cfg.token && !options.forcePull) {
+        const remoteActive = remoteProjects[currentActiveProject];
+        const remoteTs = remoteActive?.savedAt ? new Date(remoteActive.savedAt).getTime() : 0;
+        if (lastLoadedTimestamp > remoteTs) {
+          const payload = {
+            id: currentActiveProject,
+            savedAt: new Date(lastLoadedTimestamp).toISOString(),
+            state: JSON.parse(JSON.stringify(state))
+          };
+          await syncProjectToCloud(currentActiveProject, payload, { silent: true });
+        } else {
+          updateCloudBadge("synced", "Sincronizado no GitHub ☁️");
+        }
+        renderSavedProjectsList();
+        renderHeaderProjectsList();
+        return true;
+      } else {
+        renderSavedProjectsList();
+        renderHeaderProjectsList();
+        updateCloudBadge(cfg.token ? "synced" : "local", cfg.token ? "Sincronizado no GitHub ☁️" : "GitHub (leitura) • Local");
+        return true;
+      }
+    }
+
+    // 2. FALLBACK: Legacy KeyValue store (only if GitHub file wasn't available)
     const [rawActive, rawList] = await Promise.all([
       kvGet("prisma_active_proj"),
       kvGet("prisma_proj_list")
     ]);
 
-    const cloudActiveProj = rawActive ? (decodeCloudSafe(rawActive) || "revisao-nathan") : currentActiveProject;
-    let cloudProjIds = ["revisao-nathan"];
-    if (rawList) {
-      try {
-        const parsed = JSON.parse(decodeCloudSafe(rawList));
-        if (Array.isArray(parsed)) cloudProjIds = parsed;
-      } catch (e) {}
-    }
-    cloudProjIds = Array.from(new Set([cloudActiveProj, currentActiveProject, ...cloudProjIds].filter(Boolean)));
+    if (rawActive || rawList) {
+      const cloudActiveProj = rawActive ? (decodeCloudSafe(rawActive) || "revisao-nathan") : currentActiveProject;
+      let cloudProjIds = ["revisao-nathan"];
+      if (rawList) {
+        try {
+          const parsed = JSON.parse(decodeCloudSafe(rawList));
+          if (Array.isArray(parsed)) cloudProjIds = parsed;
+        } catch (e) {}
+      }
+      cloudProjIds = Array.from(new Set([cloudActiveProj, currentActiveProject, ...cloudProjIds].filter(Boolean)));
 
-    // 2. Check cloud metadata for all known projects
-    let activeCloudPayload = null;
-    let activeCloudTime = 0;
+      let activeCloudPayload = null;
+      let activeCloudTime = 0;
 
-    for (const pid of cloudProjIds) {
-      const meta = await fetchProjectMetaFromCloud(pid);
-      if (!meta) continue;
+      for (const pid of cloudProjIds) {
+        const meta = await fetchProjectMetaFromCloud(pid);
+        if (!meta) continue;
 
-      const localKey = `prisma2020_cloud_${pid}`;
-      let localTime = 0;
-      try {
-        const localRaw = localStorage.getItem(localKey);
-        if (localRaw) {
-          const localParsed = JSON.parse(localRaw);
-          localTime = localParsed.savedAt ? new Date(localParsed.savedAt).getTime() : 0;
-        }
-      } catch (e) {}
+        const localKey = `prisma2020_cloud_${pid}`;
+        let localTime = 0;
+        try {
+          const localRaw = localStorage.getItem(localKey);
+          if (localRaw) {
+            const localParsed = JSON.parse(localRaw);
+            localTime = localParsed.savedAt ? new Date(localParsed.savedAt).getTime() : 0;
+          }
+        } catch (e) {}
 
-      // Download from cloud if local doesn't have it or cloud is newer
-      if (!localTime || (meta.t && meta.t > localTime)) {
-        const cloudPayload = await fetchProjectFromCloud(pid, meta);
-        if (cloudPayload) {
-          localStorage.setItem(localKey, JSON.stringify(cloudPayload));
-          if (pid === cloudActiveProj || pid === currentActiveProject) {
-            activeCloudPayload = cloudPayload;
-            activeCloudTime = meta.t || Date.now();
+        if (options.forcePull || !localTime || (meta.t && meta.t > localTime)) {
+          const cloudPayload = await fetchProjectFromCloud(pid, meta);
+          if (cloudPayload) {
+            localStorage.setItem(localKey, JSON.stringify(cloudPayload));
+            if (pid === cloudActiveProj || pid === currentActiveProject) {
+              activeCloudPayload = cloudPayload;
+              activeCloudTime = meta.t || Date.now();
+            }
           }
         }
       }
+
+      if (activeCloudPayload && (options.forcePull || !hasLocalSavedData || activeCloudTime > lastLoadedTimestamp)) {
+        currentActiveProject = activeCloudPayload.id || cloudActiveProj || "revisao-nathan";
+        localStorage.setItem("prisma2020_active_project", currentActiveProject);
+        localStorage.setItem("prisma2020_nathan_state", JSON.stringify(activeCloudPayload));
+        lastLoadedTimestamp = activeCloudTime;
+        hasLocalSavedData = true;
+
+        updateActiveProjectLabel();
+        applyLoadedState(activeCloudPayload);
+        updateUrlHashFromState(activeCloudPayload);
+        renderSavedProjectsList();
+        renderHeaderProjectsList();
+        updateCloudBadge("synced", "Sincronizado na nuvem ☁️");
+        if (!options.silent) {
+          showToast(`☁️ Dados do projeto '${currentActiveProject}' carregados da nuvem!`);
+        }
+        document.getElementById("recovery-banner")?.classList.add("hidden");
+        return true;
+      }
     }
 
-    // 3. Decide whether to apply cloud state or push newer local state to cloud
-    if (activeCloudPayload && (!hasLocalSavedData || activeCloudTime > lastLoadedTimestamp)) {
-      currentActiveProject = activeCloudPayload.id || cloudActiveProj || "revisao-nathan";
-      localStorage.setItem("prisma2020_active_project", currentActiveProject);
-      localStorage.setItem("prisma2020_nathan_state", JSON.stringify(activeCloudPayload));
-      lastLoadedTimestamp = activeCloudTime;
-      hasLocalSavedData = true;
-
-      updateActiveProjectLabel();
-      applyLoadedState(activeCloudPayload);
-      updateUrlHashFromState(activeCloudPayload);
-      renderSavedProjectsList();
-      renderHeaderProjectsList();
-      updateCloudBadge("synced", "Sincronizado na nuvem ☁️");
-      showToast(`☁️ Dados do projeto '${currentActiveProject}' carregados da nuvem!`);
-      document.getElementById("recovery-banner")?.classList.add("hidden");
-    } else if (hasLocalSavedData) {
-      // Local has data that is newer or equal -> ensure it is pushed to cloud
-      const payload = {
-        id: currentActiveProject,
-        savedAt: new Date(lastLoadedTimestamp || Date.now()).toISOString(),
-        state: JSON.parse(JSON.stringify(state))
-      };
-      await syncProjectToCloud(currentActiveProject, payload, { silent: true });
-      renderSavedProjectsList();
-      renderHeaderProjectsList();
-    } else {
-      updateCloudBadge("synced", "Pronto (Nuvem ativa)");
-    }
+    updateCloudBadge("local", "Modo local");
+    return false;
   } catch (err) {
     console.warn("Cloud startup sync warning:", err);
     updateCloudBadge("local", "Modo local");
+    return false;
   }
 }
 
@@ -1054,11 +1375,11 @@ function autoSave() {
     updateUrlHashFromState(payload);
     updateCloudBadge("local", "Salvo localmente");
 
-    // Debounced automatic Cloud Sync
+    // Debounced automatic Cloud Sync (3.5s to avoid spamming GitHub commits while typing)
     if (cloudSyncTimeout) clearTimeout(cloudSyncTimeout);
     cloudSyncTimeout = setTimeout(() => {
       syncProjectToCloud(projId, payload, { silent: true });
-    }, 1200);
+    }, 3500);
   }, 300);
 }
 
@@ -2092,8 +2413,17 @@ function bindEvents() {
   document.getElementById("btn-load-cloud")?.addEventListener("click", loadCloudById);
   document.getElementById("btn-restore-hash")?.addEventListener("click", restoreFromHashInput);
   document.getElementById("btn-refresh-projects")?.addEventListener("click", async () => {
-    await syncFromCloudOnStartup();
+    await syncFromCloudOnStartup({ forcePull: true, silent: false });
     renderSavedProjectsList();
+  });
+
+  // GitHub Sync Controls
+  document.getElementById("btn-gh-save-sync")?.addEventListener("click", handleGitHubSaveAndSync);
+  document.getElementById("btn-gh-pull")?.addEventListener("click", handleGitHubPullNow);
+  document.getElementById("btn-gh-clear-token")?.addEventListener("click", handleGitHubClearToken);
+  document.getElementById("btn-gh-toggle-token")?.addEventListener("click", () => {
+    const inp = document.getElementById("inp-gh-token");
+    if (inp) inp.type = inp.type === "password" ? "text" : "password";
   });
 
   // File Download / Upload
@@ -2177,12 +2507,93 @@ function prepareCloudModal() {
     idInput.value = currentActiveProject || "revisao-nathan";
   }
 
+  // Populate GitHub Sync fields
+  const ghCfg = getGitHubSyncConfig();
+  const inpGhRepo = document.getElementById("inp-gh-repo");
+  const inpGhBranch = document.getElementById("inp-gh-branch");
+  const inpGhToken = document.getElementById("inp-gh-token");
+  if (inpGhRepo) inpGhRepo.value = `${ghCfg.owner}/${ghCfg.repo}`;
+  if (inpGhBranch) inpGhBranch.value = ghCfg.branch;
+  if (inpGhToken) inpGhToken.value = ghCfg.token;
+
+  if (ghCfg.token) {
+    updateGitHubModalStatus("success", `<i class="fa-solid fa-key mr-1"></i> Token salvo neste navegador. Pronto para sincronizar com <strong>${escapeHtml(ghCfg.owner)}/${escapeHtml(ghCfg.repo)}</strong> (${escapeHtml(ghCfg.filePath)}).`);
+  } else {
+    updateGitHubModalStatus("warn", `<i class="fa-solid fa-circle-info mr-1"></i> <strong>Modo somente leitura:</strong> o app já lê <code>${escapeHtml(ghCfg.filePath)}</code> do GitHub automaticamente. Cole um Token (PAT) abaixo para também <strong>salvar alterações</strong> diretamente no repositório.`);
+  }
+
   renderSavedProjectsList();
+}
+
+async function handleGitHubSaveAndSync() {
+  const repoVal = (document.getElementById("inp-gh-repo")?.value || "").trim();
+  const branchVal = (document.getElementById("inp-gh-branch")?.value || "main").trim();
+  const tokenVal = (document.getElementById("inp-gh-token")?.value || "").trim();
+
+  const parts = repoVal.split("/").map(s => s.trim()).filter(Boolean);
+  if (parts.length !== 2) {
+    updateGitHubModalStatus("error", "Informe o repositório no formato <code>usuario/repositorio</code>.");
+    return;
+  }
+
+  saveGitHubSyncConfig({
+    owner: parts[0],
+    repo: parts[1],
+    branch: branchVal || "main",
+    filePath: DEFAULT_GH_CONFIG.filePath,
+    token: tokenVal
+  });
+
+  if (!tokenVal) {
+    updateGitHubModalStatus("warn", "Configuração de repositório salva (sem token — apenas leitura).");
+    return;
+  }
+
+  updateGitHubModalStatus("info", `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Salvando projeto atual no GitHub...`);
+
+  const projId = currentActiveProject || "revisao-nathan";
+  const nowIso = new Date().toISOString();
+  lastLoadedTimestamp = new Date(nowIso).getTime();
+  hasLocalSavedData = true;
+  const payload = {
+    id: projId,
+    savedAt: nowIso,
+    state: JSON.parse(JSON.stringify(state))
+  };
+  localStorage.setItem(`prisma2020_cloud_${projId}`, JSON.stringify(payload));
+  localStorage.setItem("prisma2020_nathan_state", JSON.stringify(payload));
+  localStorage.setItem("prisma2020_active_project", projId);
+
+  await syncProjectToCloud(projId, payload, { silent: false });
+}
+
+async function handleGitHubPullNow() {
+  const repoVal = (document.getElementById("inp-gh-repo")?.value || "").trim();
+  const branchVal = (document.getElementById("inp-gh-branch")?.value || "main").trim();
+  const parts = repoVal.split("/").map(s => s.trim()).filter(Boolean);
+  if (parts.length === 2) {
+    saveGitHubSyncConfig({ owner: parts[0], repo: parts[1], branch: branchVal || "main" });
+  }
+  updateGitHubModalStatus("info", `<i class="fa-solid fa-spinner fa-spin mr-1"></i> Buscando <code>prisma-data.json</code> no GitHub...`);
+  const ok = await syncFromCloudOnStartup({ forcePull: true, silent: false });
+  if (ok) {
+    updateGitHubModalStatus("success", `<i class="fa-solid fa-circle-check mr-1"></i> Dados carregados com sucesso do GitHub (${new Date().toLocaleTimeString()}).`);
+  } else {
+    updateGitHubModalStatus("error", `<i class="fa-solid fa-triangle-exclamation mr-1"></i> Não foi possível encontrar <code>prisma-data.json</code> no repositório.`);
+  }
+}
+
+function handleGitHubClearToken() {
+  saveGitHubSyncConfig({ token: "" });
+  const inpGhToken = document.getElementById("inp-gh-token");
+  if (inpGhToken) inpGhToken.value = "";
+  updateGitHubModalStatus("warn", "Token removido deste navegador.");
+  updateCloudBadge("local", "Salvo localmente");
 }
 
 // SWITCH MODAL TABS
 function switchModalTab(tab) {
-  const tabs = ['url', 'cloud', 'file'];
+  const tabs = ['github', 'url', 'cloud', 'file'];
   tabs.forEach(t => {
     const btn = document.getElementById(`tab-btn-${t}`);
     const content = document.getElementById(`tab-content-${t}`);
@@ -2285,9 +2696,34 @@ function handleFileUpload(e) {
     reader.onload = (event) => {
       try {
         const loaded = JSON.parse(event.target.result);
-        if (loaded.options && loaded.data) {
-          Object.assign(state.options, loaded.options);
-          Object.assign(state.data, loaded.data);
+        let stateToLoad = null;
+        if (loaded && loaded.projects && typeof loaded.projects === "object") {
+          const activeId = loaded.activeProject || Object.keys(loaded.projects)[0];
+          Object.entries(loaded.projects).forEach(([pid, proj]) => {
+            if (proj && (proj.state || proj.data)) {
+              localStorage.setItem(`prisma2020_cloud_${pid}`, JSON.stringify(proj));
+            }
+          });
+          if (activeId && loaded.projects[activeId]) {
+            currentActiveProject = activeId;
+            localStorage.setItem("prisma2020_active_project", activeId);
+            updateActiveProjectLabel();
+            stateToLoad = loaded.projects[activeId].state || loaded.projects[activeId];
+          }
+        } else if (loaded && loaded.state && loaded.state.options && loaded.state.data) {
+          if (loaded.id) {
+            currentActiveProject = loaded.id;
+            localStorage.setItem("prisma2020_active_project", loaded.id);
+            updateActiveProjectLabel();
+          }
+          stateToLoad = loaded.state;
+        } else if (loaded && loaded.options && loaded.data) {
+          stateToLoad = loaded;
+        }
+
+        if (stateToLoad && stateToLoad.options && stateToLoad.data) {
+          Object.assign(state.options, stateToLoad.options);
+          Object.assign(state.data, stateToLoad.data);
           renderFormLists();
           syncUIFromState();
           autoSave();
@@ -2295,6 +2731,8 @@ function handleFileUpload(e) {
           fitToScreen();
           showToast("Project imported successfully!");
           document.getElementById("cloud-modal")?.classList.add("hidden");
+        } else {
+          alert("Invalid file format. Please upload a .prisma or .json project file.");
         }
       } catch (err) {
         alert("Invalid file format. Please upload a .prisma or .json project file.");
