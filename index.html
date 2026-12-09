@@ -19,7 +19,7 @@
 </head>
 <body class="bg-slate-200 text-slate-800 antialiased min-h-screen flex flex-col font-sans">
 
-  <!-- BARRA DE NAVEGAÇÃO SUPERIOR (Versão: Mark 4.2 - 2026-12-09) -->
+  <!-- BARRA DE NAVEGAÇÃO SUPERIOR (Versão: Mark 4.3 - 2026-12-09) -->
   <header class="bg-white border-b border-slate-300 sticky top-0 z-40 shadow-sm">
     <div class="w-full max-w-[1920px] mx-auto px-3 sm:px-4 lg:px-5 h-14 flex items-center justify-between">
       <div class="flex items-center space-x-3">
@@ -29,7 +29,7 @@
         <div>
           <h1 class="font-bold text-base sm:text-lg text-slate-900 leading-tight flex items-center gap-2">
             PRISMA 2020 Flowchart
-            <span id="app-version-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold border border-slate-200 tracking-wide">Mark 4.2</span>
+            <span id="app-version-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold border border-slate-200 tracking-wide">Mark 4.3</span>
           </h1>
           <p class="text-[11px] text-slate-500">Systematic Reviews Flow Diagram • Interactive & Cloud-Synced</p>
         </div>
@@ -129,7 +129,7 @@
         </button>
 
         <!-- Identificador Discreto de Versão no Canto Superior Direito -->
-        <span class="hidden sm:inline-block text-[10px] font-mono font-medium text-slate-400 pl-1 select-none" title="Versão atual da aplicação">Mark 4.2</span>
+        <span class="hidden sm:inline-block text-[10px] font-mono font-medium text-slate-400 pl-1 select-none" title="Versão atual da aplicação">Mark 4.3</span>
       </div>
     </div>
   </header>
@@ -608,7 +608,7 @@
         </div>
       </div>
 
-      <!-- CARD 5: ELEGIBILIDADE E RELATÓRIOS EXCLUÍDOS -->
+      <!-- CARD 5: ELEGIBILIDADE E REGISTROS EXCLUÍDOS -->
       <div id="card-elig" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="bg-violet-50 px-4 py-3 border-b border-violet-200 flex items-center justify-between cursor-pointer" onclick="toggleSection('sec-elig')">
           <div class="flex items-center space-x-2 font-semibold text-violet-900 text-sm">
@@ -618,7 +618,7 @@
           <i id="icon-sec-elig" class="fa-solid fa-chevron-up text-violet-500 text-xs transition-transform"></i>
         </div>
         <div id="sec-elig" class="p-4 space-y-4">
-          <!-- Recuperação de Relatórios de Bases -->
+          <!-- Recuperação de Registros de Bases -->
           <div id="container-dbr-retrieval" class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-medium text-slate-600 mb-1 flex items-center justify-between">
@@ -749,7 +749,7 @@
         </div>
       </div>
 
-      <!-- CARD 6: ESTUDOS E RELATÓRIOS INCLUÍDOS -->
+      <!-- CARD 6: ESTUDOS E REGISTROS INCLUÍDOS -->
       <div id="card-inc" class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
         <div class="bg-emerald-50 px-4 py-3 border-b border-emerald-200 flex items-center justify-between cursor-pointer" onclick="toggleSection('sec-inc')">
           <div class="flex items-center space-x-2 font-semibold text-emerald-900 text-sm">
@@ -789,7 +789,7 @@
               <div>
                 <label class="block text-xs font-medium text-slate-600 mb-1 flex items-center justify-between">
                   <span>Total Reports</span>
-                  <i class="fa-solid fa-lock text-[10px] text-slate-400" title="Calculado automaticamente: Relatórios anteriores + Novos relatórios"></i>
+                  <i class="fa-solid fa-lock text-[10px] text-slate-400" title="Calculado automaticamente: Registros anteriores + Novos registros"></i>
                 </label>
                 <input type="number" id="inp-total_reports" min="0" readonly class="input-field font-bold text-slate-700 bg-slate-100 cursor-not-allowed">
               </div>
@@ -958,7 +958,7 @@
             <div>
               <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider flex items-center gap-1.5">
                 <i class="fa-solid fa-chart-bar text-rose-600"></i>
-                <span>Motivos de Exclusão de Relatórios</span>
+                <span>Motivos de Exclusão de Publicações</span>
               </h3>
               <p class="text-[11px] text-slate-500">Comparação quantitativa dos critérios de exclusão</p>
             </div>
@@ -1241,7 +1241,7 @@
       <div class="bg-white border border-slate-200 rounded-xl p-2.5 text-slate-700 shadow-2xs space-y-1">
         <div class="font-bold text-indigo-700 text-[11px]">Olá! Como posso ajustar seu diagrama?</div>
         <p class="text-[11px] text-slate-600 leading-relaxed">
-          Fale no microfone ou digite, por exemplo: <em>"modo escuro com fundo transparente"</em>, <em>"fonte Poppins cor #014E62 cantos 10"</em>, <em>"PubMed 700"</em>, <em>"adicionar motivo na extração Sem dados 5"</em> ou <em>"traduzir para português"</em>.
+          Fale no microfone ou digite, por exemplo: <em>"troque a palavra X por Y"</em>, <em>"modo escuro com fundo transparente"</em>, <em>"fonte Poppins cor #014E62 cantos 10"</em>, <em>"PubMed 700"</em>, <em>"desfazer"</em> ou configure uma chave <strong>Gemini API</strong> em ⚙️ para compreensão livre completa por IA.
         </p>
       </div>
     </div>
