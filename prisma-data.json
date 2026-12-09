@@ -1,28 +1,22 @@
 {
   "version": 2,
   "activeProject": "revisao-nathan",
-  "updatedAt": "2026-12-09T09:23:56.401Z",
+  "updatedAt": "2026-12-09T09:32:00.000Z",
   "projects": {
     "revisao-nathan": {
       "id": "revisao-nathan",
-      "savedAt": "2026-12-09T09:23:56.401Z",
+      "savedAt": "2026-12-09T09:32:00.000Z",
       "state": {
         "options": {
-          "lang": "pt",
+          "lang": "en",
           "theme": "scientific_teal",
-          "fontFamily": "poppins",
+          "fontFamily": "system",
           "fontSize": 10,
-          "textColor": "#014E62",
-          "borderColor": "#014E62",
-          "boxBgColor": "",
-          "otherBoxBgColor": "",
-          "headerDbBg": "",
-          "headerOtherBg": "",
-          "stageBadgeBg": "",
-          "boxRadius": 4,
-          "borderWidth": 1.5,
-          "transparentBg": true,
-          "transparentBoxes": true,
+          "textColor": "",
+          "boxRadius": 0,
+          "borderWidth": 1,
+          "transparentBg": false,
+          "transparentBoxes": false,
           "previous": false,
           "other": true,
           "dbDetail": true,
@@ -39,26 +33,11 @@
           "database_results": 3594,
           "register_results": 0,
           "databases": [
-            {
-              "name": "PubMed",
-              "count": 672
-            },
-            {
-              "name": "Embase",
-              "count": 636
-            },
-            {
-              "name": "Scopus",
-              "count": 511
-            },
-            {
-              "name": "Web of Science",
-              "count": 575
-            },
-            {
-              "name": "CENTRAL",
-              "count": 1200
-            }
+            { "name": "PubMed", "count": 672 },
+            { "name": "Embase", "count": 636 },
+            { "name": "Scopus", "count": 511 },
+            { "name": "Web of Science", "count": 575 },
+            { "name": "CENTRAL", "count": 1200 }
           ],
           "registers": [],
           "website_results": 0,
@@ -74,66 +53,27 @@
           "dbr_notretrieved_reports": 0,
           "dbr_assessed": 131,
           "dbr_reasons": [
-            {
-              "reason": "Wrong publication type",
-              "count": 22
-            },
-            {
-              "reason": "Wrong study design",
-              "count": 11
-            },
-            {
-              "reason": "Wrong population",
-              "count": 25
-            },
-            {
-              "reason": "Wrong intervention",
-              "count": 2
-            },
-            {
-              "reason": "Wrong outcome",
-              "count": 17
-            }
+            { "reason": "Wrong publication type", "count": 22 },
+            { "reason": "Wrong study design", "count": 11 },
+            { "reason": "Wrong population", "count": 25 },
+            { "reason": "Wrong intervention", "count": 2 },
+            { "reason": "Wrong outcome", "count": 17 }
           ],
           "dbr_extraction_assessed": 54,
           "extraction_reasons": [
-            {
-              "reason": "Insufficient data*",
-              "count": 33
-            },
-            {
-              "reason": "Wrong study design",
-              "count": 7
-            },
-            {
-              "reason": "Wrong population",
-              "count": 2
-            },
-            {
-              "reason": "Wrong outcome",
-              "count": 2
-            }
+            { "reason": "Insufficient data*", "count": 33 },
+            { "reason": "Wrong study design", "count": 7 },
+            { "reason": "Wrong population", "count": 2 },
+            { "reason": "Wrong outcome", "count": 2 }
           ],
           "other_sought_reports": 10,
           "other_notretrieved_reports": 0,
           "other_assessed": 10,
           "other_reasons": [
-            {
-              "reason": "Insufficient data*",
-              "count": 6
-            },
-            {
-              "reason": "Wrong study design",
-              "count": 1
-            },
-            {
-              "reason": "Wrong population",
-              "count": 1
-            },
-            {
-              "reason": "Wrong outcome",
-              "count": 2
-            }
+            { "reason": "Insufficient data*", "count": 6 },
+            { "reason": "Wrong study design", "count": 1 },
+            { "reason": "Wrong population", "count": 1 },
+            { "reason": "Wrong outcome", "count": 2 }
           ],
           "new_studies": 10,
           "new_reports": 10,
@@ -143,40 +83,6 @@
           "total_reports_ma": 0
         }
       }
-    }
-  },
-  "stylePresets": {
-    "Apresentação Canva (Poppins • Transparente)": {
-      "theme": "scientific_teal",
-      "fontFamily": "poppins",
-      "fontSize": 10,
-      "borderWidth": 1.5,
-      "boxRadius": 10,
-      "transparentBg": true,
-      "transparentBoxes": true,
-      "textColor": "#014E62",
-      "borderColor": "#014E62",
-      "boxBgColor": "",
-      "otherBoxBgColor": "",
-      "headerDbBg": "",
-      "headerOtherBg": "",
-      "stageBadgeBg": ""
-    },
-    "Dissertação Word (Clássico • Fundo Branco)": {
-      "theme": "scientific_teal",
-      "fontFamily": "system",
-      "fontSize": 10,
-      "borderWidth": 1,
-      "boxRadius": 0,
-      "transparentBg": false,
-      "transparentBoxes": false,
-      "textColor": "",
-      "borderColor": "",
-      "boxBgColor": "",
-      "otherBoxBgColor": "",
-      "headerDbBg": "",
-      "headerOtherBg": "",
-      "stageBadgeBg": ""
     }
   }
 }
