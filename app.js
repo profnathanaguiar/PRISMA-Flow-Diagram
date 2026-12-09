@@ -1,6 +1,6 @@
 /**
- * PRISMA 2020 Flowchart Generator • Version: Mark 4 (2026-12-09)
- * Versioning rule: Same day -> Mark 3.1, 3.2, 3.3, 3.4... | Different days -> Mark 4, Mark 5...
+ * PRISMA 2020 Flowchart Generator • Version: Mark 4.2 (2026-12-09)
+ * Versioning rule: Same day -> Mark 4.1, 4.2, 4.3... | Different days -> Mark 5, Mark 6...
  * Modern Standalone Web App for PRISMA 2020 Flow Diagrams
  * Designed for Nathan - Systematic Review
  * Compliant with Cochrane Handbook (4.6.1), PRISMA 2020 & MECIR (C44)
@@ -11,6 +11,21 @@ const state = {
   options: {
     lang: 'en', // Default English as requested for research
     theme: 'scientific_teal', // 'official', 'classic', 'modern_blue', 'scientific_teal'
+    fontFamily: 'system', // 'system', 'poppins', 'inter', 'roboto', 'times', 'merriweather'
+    fontSize: 10,
+    textColor: '', // Empty = theme default, or hex like '#014E62'
+    borderColor: '', // Custom border & arrow color
+    boxBgColor: '', // Custom main box fill color
+    otherBoxBgColor: '', // Custom other-methods box fill color
+    headerDbBg: '', // Custom main header fill color
+    headerOtherBg: '', // Custom other-methods header fill color
+    stageBadgeBg: '', // Custom side stage badge fill color
+    boxRadius: 0,
+    borderWidth: 1.0,
+    transparentBg: false,
+    transparentBoxes: false,
+    darkMode: false,
+    customCss: '',
     previous: false,
     other: true,
     dbDetail: true,
@@ -97,6 +112,8 @@ const i18n = {
     duplicates: "Duplicate records removed",
     auto_excluded: "Records marked as ineligible by automation tools",
     other_removed: "Records removed for other reasons",
+    none_removed: "None removed",
+    reason_placeholder: "Reason 1",
     records_screened: "Records screened",
     records_excluded: "Records excluded",
     records_excluded_fn: "Records excluded**",
@@ -124,10 +141,10 @@ const i18n = {
     stage_ident: "Identificação",
     stage_screen: "Triagem",
     stage_inc: "Incluídos",
-    header_db: "Identificação de estudos através de bases de dados e registros",
-    header_db_new: "Identificação de novos estudos através de bases de dados e registros",
-    header_other: "Identificação de estudos através de outros métodos",
-    header_other_new: "Identificação de novos estudos através de outros métodos",
+    header_db: "Identificação de estudos por meio de bases de dados e registros",
+    header_db_new: "Identificação de novos estudos por meio de bases de dados e registros",
+    header_other: "Identificação de estudos por meio de outros métodos",
+    header_other_new: "Identificação de novos estudos por meio de outros métodos",
     header_prev: "Estudos anteriores",
     rec_identified_from: "Registros identificados em:",
     rec_identified_from_fn: "Registros identificados em*:",
@@ -135,8 +152,10 @@ const i18n = {
     registers: "Registros de ensaios",
     removed_before_screening: "Registros removidos antes da triagem:",
     duplicates: "Registros duplicados removidos",
-    auto_excluded: "Marcados como inelegíveis por ferramentas automatizadas",
-    other_removed: "Removidos por outras razões",
+    auto_excluded: "Registros marcados como inelegíveis por ferramentas de automação",
+    other_removed: "Registros removidos por outras razões",
+    none_removed: "Nenhum removido",
+    reason_placeholder: "Motivo 1",
     records_screened: "Registros triados",
     records_excluded: "Registros excluídos",
     records_excluded_fn: "Registros excluídos**",
@@ -145,7 +164,7 @@ const i18n = {
     reports_assessed: "Relatórios avaliados para elegibilidade",
     reports_excluded: "Relatórios excluídos:",
     reports_extraction_assessed: "Relatórios incluídos na extração de dados",
-    reports_extraction_excluded: "Relatórios excluídos na extração de dados:",
+    reports_extraction_excluded: "Relatórios excluídos durante a extração de dados:",
     websites: "Websites",
     organisations: "Organizações",
     citations: "Busca em citações",
@@ -248,10 +267,22 @@ function initApp() {
   loadSavedState();
   renderFormLists();
   syncUIFromState();
+  renderStylePresetsDropdown();
   initPanAndZoom();
   initProjectManagement();
   bindEvents();
+  initAiAssistant();
+  applyCustomCss();
   renderDiagram();
+  renderCharts();
+
+  // Re-render once Google Fonts (e.g. Poppins) finish loading for exact text metrics
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      renderDiagram();
+      renderCharts();
+    });
+  }
 
   // Fit diagram to viewport initially after DOM render
   setTimeout(() => {
@@ -356,7 +387,17 @@ async function fetchGitHubStore() {
     console.warn("GitHub API fetch warning:", e);
   }
 
-  // 2. Fallback: Relative ./prisma-data.json when served over HTTP(S) (e.g. GitHub Pages)
+  // 2. Fallback: raw.githubusercontent.com (no 60 req/hr API rate limit)
+  try {
+    const rawUrl = `https://raw.githubusercontent.com/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/${encodeURIComponent(cfg.branch)}/${cfg.filePath}?_t=${Date.now()}`;
+    const rawRes = await fetch(rawUrl, { method: "GET", cache: "no-store" });
+    if (rawRes.ok) {
+      const parsed = await rawRes.json();
+      return { store: parsed, sha: lastKnownGitHubSha, source: "github-raw" };
+    }
+  } catch (e) {}
+
+  // 3. Fallback: Relative ./prisma-data.json when served over HTTP(S) (e.g. GitHub Pages)
   if (window.location.protocol === "http:" || window.location.protocol === "https:") {
     try {
       const localRes = await fetch(`./${cfg.filePath}?_t=${Date.now()}`, { cache: "no-store" });
@@ -428,10 +469,11 @@ async function pushProjectToGitHub(projId, payload, retryOnConflict = true) {
     }
   });
 
-  // Always write the project being saved right now
+  // Always write the project being saved right now (+ saved style presets!)
   store.projects[projId] = payload;
   store.activeProject = projId;
   store.updatedAt = payload.savedAt || new Date().toISOString();
+  store.stylePresets = loadStylePresets();
 
   const contentB64 = utf8ToBase64(JSON.stringify(store, null, 2) + "\n");
   const apiUrl = `https://api.github.com/repos/${encodeURIComponent(cfg.owner)}/${encodeURIComponent(cfg.repo)}/contents/${cfg.filePath}`;
@@ -584,73 +626,13 @@ async function syncProjectToCloud(projId, payload, options = { silent: true }) {
     }
   }
 
-  // 2. FALLBACK: Legacy KeyValue + Bytebin (ONLY report success if index metadata was actually saved!)
-  const safeKey = sanitizeCloudKey(cleanId);
-  const jsonPayload = JSON.stringify(payload);
-
-  try {
-    let bytebinKey = "";
-    try {
-      const bbRes = await fetch(BYTEBIN_POST_URL, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: jsonPayload
-      });
-      if (bbRes.ok) {
-        const bbData = await bbRes.json();
-        if (bbData && bbData.key) bytebinKey = bbData.key;
-      }
-    } catch (e) {}
-
-    const encoded = encodeCloudSafe(jsonPayload);
-    const chunks = [];
-    for (let i = 0; i < encoded.length; i += CLOUD_CHUNK_SIZE) {
-      chunks.push(encoded.slice(i, i + CLOUD_CHUNK_SIZE));
-    }
-
-    const chunkResults = await Promise.all(chunks.map((chunk, idx) => kvSet(`p_${safeKey}_${idx}`, chunk)));
-    const allChunksOk = chunkResults.every(Boolean);
-
-    const st = payload.state || payload;
-    const totalArticles = (st.data?.database_results || 0) + (st.data?.register_results || 0);
-    const savedAtMs = payload.savedAt ? new Date(payload.savedAt).getTime() : Date.now();
-    const metaObj = {
-      v: 1,
-      id: cleanId,
-      b: bytebinKey,
-      c: allChunksOk ? chunks.length : 0,
-      t: savedAtMs,
-      n: totalArticles
-    };
-    const metaSaved = (allChunksOk || bytebinKey)
-      ? await kvSet(`p_${safeKey}_meta`, encodeCloudSafe(JSON.stringify(metaObj)))
-      : false;
-
-    if (metaSaved) {
-      await kvSet("prisma_active_proj", encodeCloudSafe(cleanId));
-      await registerProjectInCloudIndex(cleanId);
-    }
-
-    isSyncingCloud = false;
-    // IMPORTANT FIX: Never claim cloud sync succeeded unless metaSaved is genuinely true!
-    if (metaSaved) {
-      updateCloudBadge("synced", "Salvo na nuvem ☁️");
-      if (!options.silent) {
-        showToast(`☁️ Projeto '${cleanId}' salvo e sincronizado na nuvem!`);
-      }
-      return true;
-    } else {
-      updateCloudBadge("local", "Salvo localmente");
-      if (!options.silent) {
-        showToast(`💾 Salvo localmente. Configure o Token do GitHub em "Nuvem" para sincronizar entre computadores.`);
-      }
-      return false;
-    }
-  } catch (err) {
-    isSyncingCloud = false;
-    updateCloudBadge("local", "Salvo localmente");
-    return false;
+  // 2. If no GitHub token is configured, save locally cleanly without calling CORS-blocked legacy servers
+  isSyncingCloud = false;
+  updateCloudBadge("local", "Salvo localmente");
+  if (!options.silent) {
+    showToast(`💾 Projeto '${cleanId}' salvo localmente! Configure o GitHub Token em "Nuvem" para sincronizar entre computadores.`);
   }
+  return false;
 }
 
 async function registerProjectInCloudIndex(projId) {
@@ -735,6 +717,11 @@ async function syncFromCloudOnStartup(options = { forcePull: false, silent: fals
     // 1. PRIMARY: Load prisma-data.json from GitHub repository (works with ZERO token for public repos!)
     const ghResult = await fetchGitHubStore();
     if (ghResult && ghResult.store) {
+      if (ghResult.store.stylePresets && typeof ghResult.store.stylePresets === "object") {
+        const mergedPresets = { ...loadStylePresets(), ...ghResult.store.stylePresets };
+        saveStylePresets(mergedPresets);
+        renderStylePresetsDropdown();
+      }
       const store = normalizeGitHubStore(ghResult.store);
       const remoteProjects = store.projects || {};
       const remoteIds = Object.keys(remoteProjects);
@@ -1541,6 +1528,31 @@ function syncUIFromState() {
   const optTheme = document.getElementById("opt-theme");
   if (optTheme) optTheme.value = state.options.theme;
 
+  const optFontFamily = document.getElementById("opt-fontFamily");
+  if (optFontFamily) optFontFamily.value = state.options.fontFamily || "system";
+
+  const optFontSize = document.getElementById("opt-fontSize");
+  if (optFontSize) optFontSize.value = String(state.options.fontSize || 10);
+
+  const optBorderWidth = document.getElementById("opt-borderWidth");
+  if (optBorderWidth) optBorderWidth.value = String(state.options.borderWidth || 1);
+
+  syncTextColorControls();
+
+  const optBoxRadius = document.getElementById("opt-boxRadius");
+  const lblBoxRadius = document.getElementById("lbl-boxRadius");
+  const radiusVal = parseInt(state.options.boxRadius, 10) || 0;
+  if (optBoxRadius) optBoxRadius.value = radiusVal;
+  if (lblBoxRadius) lblBoxRadius.textContent = `${radiusVal} px`;
+
+  const chkTransparentBg = document.getElementById("chk-transparentBg");
+  if (chkTransparentBg) chkTransparentBg.checked = !!state.options.transparentBg;
+
+  const chkTransparentBoxes = document.getElementById("chk-transparentBoxes");
+  if (chkTransparentBoxes) chkTransparentBoxes.checked = !!state.options.transparentBoxes;
+
+  updateTransparencyPreviewClasses();
+
   const chkPrevious = document.getElementById("chk-previous");
   if (chkPrevious) chkPrevious.checked = state.options.previous;
 
@@ -1951,6 +1963,7 @@ function bindEvents() {
       state.options.lang = e.target.value;
       autoSave();
       renderDiagram();
+      renderCharts();
     });
   }
 
@@ -1959,6 +1972,141 @@ function bindEvents() {
   if (optTheme) {
     optTheme.addEventListener("change", (e) => {
       state.options.theme = e.target.value;
+      syncTextColorControls();
+      autoSave();
+      renderDiagram();
+      renderCharts();
+    });
+  }
+
+  // Option: Font Family
+  const optFontFamily = document.getElementById("opt-fontFamily");
+  if (optFontFamily) {
+    optFontFamily.addEventListener("change", (e) => {
+      state.options.fontFamily = e.target.value;
+      autoSave();
+      renderDiagram();
+      renderCharts();
+      if (document.fonts && document.fonts.ready) {
+        document.fonts.ready.then(() => {
+          renderDiagram();
+          renderCharts();
+        });
+      }
+    });
+  }
+
+  // Option: Font Size
+  const optFontSize = document.getElementById("opt-fontSize");
+  if (optFontSize) {
+    optFontSize.addEventListener("change", (e) => {
+      state.options.fontSize = parseFloat(e.target.value) || 10;
+      autoSave();
+      renderDiagram();
+    });
+  }
+
+  // Option: Border Width
+  const optBorderWidth = document.getElementById("opt-borderWidth");
+  if (optBorderWidth) {
+    optBorderWidth.addEventListener("change", (e) => {
+      state.options.borderWidth = parseFloat(e.target.value) || 1.0;
+      autoSave();
+      renderDiagram();
+    });
+  }
+
+  // Option: Custom Color Pickers (Font, Borders/Arrows, Boxes, Headers, Stages)
+  const applyCustomColor = (prop, hexVal) => {
+    const clean = String(hexVal || "").trim();
+    if (!clean) {
+      state.options[prop] = "";
+    } else if (/^#[0-9a-fA-F]{6}$/.test(clean)) {
+      state.options[prop] = clean.toUpperCase();
+    } else if (/^[0-9a-fA-F]{6}$/.test(clean)) {
+      state.options[prop] = `#${clean.toUpperCase()}`;
+    } else {
+      return;
+    }
+    syncTextColorControls();
+    autoSave();
+    renderDiagram();
+    renderCharts();
+  };
+
+  const colorProps = ["textColor", "borderColor", "boxBgColor", "otherBoxBgColor", "headerDbBg", "headerOtherBg", "stageBadgeBg"];
+  colorProps.forEach(prop => {
+    document.getElementById(`opt-${prop}`)?.addEventListener("input", (e) => {
+      applyCustomColor(prop, e.target.value);
+    });
+    document.getElementById(`inp-${prop}Hex`)?.addEventListener("input", (e) => {
+      const raw = e.target.value.trim();
+      if (!raw) {
+        applyCustomColor(prop, "");
+      } else if (/^#?[0-9a-fA-F]{6}$/.test(raw)) {
+        applyCustomColor(prop, raw);
+      }
+    });
+  });
+
+  document.querySelectorAll(".btn-text-color-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const hex = btn.getAttribute("data-color");
+      if (hex) applyCustomColor("textColor", hex);
+    });
+  });
+
+  document.querySelectorAll(".btn-custom-color-preset").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const prop = btn.getAttribute("data-target-opt");
+      const hex = btn.getAttribute("data-color");
+      if (prop && hex) applyCustomColor(prop, hex);
+    });
+  });
+
+  document.getElementById("btn-reset-textColor")?.addEventListener("click", () => {
+    applyCustomColor("textColor", "");
+  });
+
+  document.querySelectorAll(".btn-reset-custom-color").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const prop = btn.getAttribute("data-reset-opt");
+      if (prop) applyCustomColor(prop, "");
+    });
+  });
+
+  document.getElementById("btn-reset-all-colors")?.addEventListener("click", () => {
+    colorProps.forEach(p => { state.options[p] = ""; });
+    state.options.darkMode = false;
+    syncTextColorControls();
+    autoSave();
+    renderDiagram();
+    renderCharts();
+    showToast("Cores restauradas para o padrão do tema.");
+  });
+
+  document.getElementById("btn-toggle-dark-diagram")?.addEventListener("click", () => {
+    state.options.darkMode = !state.options.darkMode;
+    // Clear manual overrides so the light/dark flip applies cleanly across every element in 1 click
+    colorProps.forEach(p => { state.options[p] = ""; });
+    syncTextColorControls();
+    updateTransparencyPreviewClasses();
+    autoSave();
+    renderDiagram();
+    renderCharts();
+    showToast(state.options.darkMode
+      ? "🌙 Modo Escuro ativado (otimizado para fundo escuro no Canva)!"
+      : "☀️ Modo Claro ativado!");
+  });
+
+  // Option: Box Corner Radius
+  const optBoxRadius = document.getElementById("opt-boxRadius");
+  if (optBoxRadius) {
+    optBoxRadius.addEventListener("input", (e) => {
+      const r = parseInt(e.target.value, 10) || 0;
+      state.options.boxRadius = r;
+      const lbl = document.getElementById("lbl-boxRadius");
+      if (lbl) lbl.textContent = `${r} px`;
       autoSave();
       renderDiagram();
     });
@@ -1971,13 +2119,17 @@ function bindEvents() {
       el.addEventListener("change", (e) => {
         state.options[prop] = e.target.checked;
         toggleConditionalCards();
+        updateTransparencyPreviewClasses();
         autoSave();
         renderDiagram();
+        renderCharts();
         fitToScreen();
       });
     }
   };
 
+  bindCheckbox("chk-transparentBg", "transparentBg");
+  bindCheckbox("chk-transparentBoxes", "transparentBoxes");
   bindCheckbox("chk-previous", "previous");
   bindCheckbox("chk-other", "other");
   bindCheckbox("chk-dbDetail", "dbDetail");
@@ -1987,6 +2139,52 @@ function bindEvents() {
   bindCheckbox("chk-hideZero", "hideZero");
   bindCheckbox("chk-includeNew", "includeNew");
   bindCheckbox("chk-showFootnotes", "showFootnotes");
+
+  // Preview View Switcher (Fluxograma vs Gráficos)
+  document.getElementById("btn-view-diagram")?.addEventListener("click", () => switchPreviewView("diagram"));
+  document.getElementById("btn-view-charts")?.addEventListener("click", () => switchPreviewView("charts"));
+
+  // Chart Controls
+  document.getElementById("chk-chart-pie-other")?.addEventListener("change", renderCharts);
+  document.getElementById("opt-chart-pie-type")?.addEventListener("change", renderCharts);
+  document.getElementById("chk-chart-funnel-other")?.addEventListener("change", renderCharts);
+  document.getElementById("opt-chart-funnel-scale")?.addEventListener("change", renderCharts);
+  document.getElementById("opt-chart-reasons-scope")?.addEventListener("change", renderCharts);
+
+  document.querySelectorAll(".btn-export-chart-svg").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const chartId = btn.getAttribute("data-chart");
+      const baseName = btn.getAttribute("data-name") || "PRISMA_Chart";
+      exportSvgElement(chartId, `${baseName}_${new Date().toISOString().slice(0, 10)}.svg`);
+    });
+  });
+  document.querySelectorAll(".btn-export-chart-png").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const chartId = btn.getAttribute("data-chart");
+      const baseName = btn.getAttribute("data-name") || "PRISMA_Chart";
+      exportPngElement(chartId, `${baseName}_300DPI_${new Date().toISOString().slice(0, 10)}.png`);
+    });
+  });
+
+  // Style Presets Controls (Save / Apply / Delete visual themes like Canva vs Word)
+  document.getElementById("opt-stylePreset")?.addEventListener("change", (e) => {
+    const presetName = e.target.value;
+    if (presetName) applyStylePreset(presetName);
+  });
+  document.getElementById("btn-save-preset")?.addEventListener("click", saveCurrentAsStylePreset);
+  document.getElementById("btn-del-preset")?.addEventListener("click", deleteSelectedStylePreset);
+
+  // Canva Data Table Copy & CSV Export Buttons
+  document.querySelectorAll(".btn-copy-canva-table").forEach(btn => {
+    btn.addEventListener("click", () => {
+      copyCanvaTable(btn.getAttribute("data-table"));
+    });
+  });
+  document.querySelectorAll(".btn-csv-canva-table").forEach(btn => {
+    btn.addEventListener("click", () => {
+      downloadCanvaCsv(btn.getAttribute("data-table"));
+    });
+  });
 
   // Number Inputs
   const numberInputs = [
@@ -2843,38 +3041,178 @@ function exportCsvFile() {
   showToast("PRISMA 2020 R-compatible CSV exported!");
 }
 
-// VECTOR SVG EXPORT
-function exportSvgFile() {
-  const svgEl = document.getElementById("prisma-svg");
-  if (!svgEl) return;
+// =========================================================================
+// TYPOGRAPHY, TRANSPARENCY & VIEW SWITCHER HELPERS
+// =========================================================================
+const FONT_FAMILIES = {
+  system: "-apple-system, BlinkMacSystemFont, Arial, sans-serif",
+  poppins: "'Poppins', -apple-system, BlinkMacSystemFont, sans-serif",
+  inter: "'Inter', -apple-system, BlinkMacSystemFont, sans-serif",
+  roboto: "'Roboto', -apple-system, BlinkMacSystemFont, sans-serif",
+  times: "'Times New Roman', Georgia, serif",
+  merriweather: "'Merriweather', Georgia, serif"
+};
+
+const GOOGLE_FONT_URLS = {
+  poppins: "https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&display=swap",
+  inter: "https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap",
+  roboto: "https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700&display=swap",
+  merriweather: "https://fonts.googleapis.com/css2?family=Merriweather:wght@400;700&display=swap"
+};
+
+const inlinedFontCssCache = {};
+
+async function getInlinedFontStyle(fontKey) {
+  const url = GOOGLE_FONT_URLS[fontKey];
+  if (!url) return "";
+  if (inlinedFontCssCache[fontKey] !== undefined) {
+    return inlinedFontCssCache[fontKey];
+  }
+  try {
+    const cssRes = await fetch(url);
+    if (!cssRes.ok) {
+      inlinedFontCssCache[fontKey] = "";
+      return "";
+    }
+    let cssText = await cssRes.text();
+    const urlMatches = Array.from(cssText.matchAll(/url\((https:\/\/[^)]+)\)/g));
+    const replacements = await Promise.all(
+      urlMatches.map(async (m) => {
+        try {
+          const fontRes = await fetch(m[1]);
+          if (!fontRes.ok) return null;
+          const blob = await fontRes.blob();
+          const dataUrl = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onloadend = () => resolve(reader.result);
+            reader.readAsDataURL(blob);
+          });
+          return { raw: m[0], dataUrl: `url(${dataUrl})` };
+        } catch (e) {
+          return null;
+        }
+      })
+    );
+    replacements.forEach(rep => {
+      if (rep && rep.dataUrl) {
+        cssText = cssText.split(rep.raw).join(rep.dataUrl);
+      }
+    });
+    inlinedFontCssCache[fontKey] = cssText;
+    return cssText;
+  } catch (e) {
+    inlinedFontCssCache[fontKey] = "";
+    return "";
+  }
+}
+
+async function prepareSvgSourceForExport(svgEl) {
   const serializer = new XMLSerializer();
   let source = serializer.serializeToString(svgEl);
-
   if (!source.match(/^<svg[^>]+xmlns="http\:\/\/www\.w3\.org\/2000\/svg"/)) {
     source = source.replace(/^<svg/, '<svg xmlns="http://www.w3.org/2000/svg"');
   }
+  const fontKey = state.options.fontFamily || "system";
+  const fontCss = await getInlinedFontStyle(fontKey);
+  if (fontCss) {
+    const styleTag = `<style type="text/css"><![CDATA[${fontCss}]]></style>`;
+    if (source.includes("</defs>")) {
+      source = source.replace("</defs>", `${styleTag}</defs>`);
+    } else {
+      source = source.replace(/(<svg[^>]*>)/, `$1<defs>${styleTag}</defs>`);
+    }
+  }
+  return source;
+}
 
+function updateTransparencyPreviewClasses() {
+  const isTransparent = !!state.options.transparentBg;
+  const isDark = !!state.options.darkMode;
+  const svg = document.getElementById("prisma-svg");
+  const viewport = document.getElementById("diagram-viewport");
+  if (svg) {
+    svg.classList.toggle("bg-white", !isTransparent && !isDark);
+    svg.classList.toggle("bg-transparent", isTransparent || isDark);
+  }
+  if (viewport) {
+    viewport.classList.toggle("checkerboard-bg", isTransparent && !isDark);
+    viewport.classList.toggle("checkerboard-dark", isTransparent && isDark);
+    viewport.style.backgroundColor = (!isTransparent && isDark) ? "#0b1120" : "";
+  }
+  ["chart-pie-wrap", "chart-funnel-wrap", "chart-reasons-wrap"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.classList.toggle("bg-white", !isTransparent && !isDark);
+      el.classList.toggle("checkerboard-bg", isTransparent && !isDark);
+      el.classList.toggle("checkerboard-dark", isTransparent && isDark);
+      el.style.backgroundColor = (!isTransparent && isDark) ? "#0b1120" : "";
+    }
+  });
+}
+
+function switchPreviewView(view) {
+  const diagVp = document.getElementById("diagram-viewport");
+  const chartsVp = document.getElementById("charts-viewport");
+  const zoomCtrl = document.getElementById("diagram-zoom-controls");
+  const hint = document.getElementById("preview-hint-text");
+  const btnDiag = document.getElementById("btn-view-diagram");
+  const btnCharts = document.getElementById("btn-view-charts");
+
+  if (view === "charts") {
+    diagVp?.classList.add("hidden");
+    chartsVp?.classList.remove("hidden");
+    zoomCtrl?.classList.add("hidden");
+    if (hint) hint.style.display = "none";
+    if (btnDiag) btnDiag.className = "px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5";
+    if (btnCharts) btnCharts.className = "px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-xs transition flex items-center gap-1.5";
+    renderCharts();
+  } else {
+    chartsVp?.classList.add("hidden");
+    diagVp?.classList.remove("hidden");
+    zoomCtrl?.classList.remove("hidden");
+    if (hint) hint.style.display = "";
+    if (btnDiag) btnDiag.className = "px-2.5 py-1 text-xs font-semibold rounded-md bg-white text-indigo-700 shadow-xs transition flex items-center gap-1.5";
+    if (btnCharts) btnCharts.className = "px-2.5 py-1 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5";
+    fitToScreen();
+  }
+}
+
+// VECTOR SVG EXPORT (Supports Flowchart & Charts + Embedded Webfonts + Transparency)
+async function exportSvgElement(svgId, filename) {
+  const svgEl = document.getElementById(svgId);
+  if (!svgEl) return;
+  const source = await prepareSvgSourceForExport(svgEl);
   const blob = new Blob([source], { type: "image/svg+xml;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `PRISMA2020_Flowchart_${new Date().toISOString().slice(0, 10)}.svg`;
+  a.download = filename;
   a.click();
   URL.revokeObjectURL(url);
   showToast("Vector SVG downloaded successfully!");
 }
 
-// 300 DPI PNG EXPORT
-function exportPngFile() {
-  generateCanvasBlob((blob) => {
+function exportSvgFile() {
+  exportSvgElement("prisma-svg", `PRISMA2020_Flowchart_${new Date().toISOString().slice(0, 10)}.svg`);
+}
+
+// 300 DPI PNG EXPORT (Supports Transparency & Embedded Webfonts)
+function exportPngElement(svgId, filename) {
+  const svgEl = document.getElementById(svgId);
+  if (!svgEl) return;
+  generateCanvasBlobFromElement(svgEl, (blob) => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `PRISMA2020_Flowchart_300DPI_${new Date().toISOString().slice(0, 10)}.png`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
     showToast("High-resolution PNG downloaded!");
   });
+}
+
+function exportPngFile() {
+  exportPngElement("prisma-svg", `PRISMA2020_Flowchart_300DPI_${new Date().toISOString().slice(0, 10)}.png`);
 }
 
 // COPY PNG TO CLIPBOARD (Word / Google Docs Ctrl+V)
@@ -2897,30 +3235,37 @@ function copyPngToClipboard() {
 function generateCanvasBlob(callback) {
   const svgEl = document.getElementById("prisma-svg");
   if (!svgEl) return;
+  generateCanvasBlobFromElement(svgEl, callback);
+}
 
-  const serializer = new XMLSerializer();
-  let svgString = serializer.serializeToString(svgEl);
+async function generateCanvasBlobFromElement(svgEl, callback) {
+  if (!svgEl) return;
 
+  const svgString = await prepareSvgSourceForExport(svgEl);
   const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
   const URLObj = window.URL || window.webkitURL || window;
   const blobURL = URLObj.createObjectURL(svgBlob);
 
   const img = new Image();
   img.onload = () => {
+    const w = parseFloat(svgEl.getAttribute("width")) || img.width || 800;
+    const h = parseFloat(svgEl.getAttribute("height")) || img.height || 600;
     const scale = 2.5; // High academic resolution
     const canvas = document.createElement("canvas");
-    canvas.width = img.width * scale;
-    canvas.height = img.height * scale;
+    canvas.width = Math.round(w * scale);
+    canvas.height = Math.round(h * scale);
 
     const ctx = canvas.getContext("2d");
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = "high";
 
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    if (!state.options.transparentBg) {
+      ctx.fillStyle = state.options.darkMode ? "#0b1120" : "#ffffff";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
 
     ctx.scale(scale, scale);
-    ctx.drawImage(img, 0, 0);
+    ctx.drawImage(img, 0, 0, w, h);
 
     canvas.toBlob((blob) => {
       URLObj.revokeObjectURL(blobURL);
@@ -2952,6 +3297,534 @@ function escapeHtml(text) {
     .replace(/'/g, "&#039;");
 }
 
+function isValidHexColor(val) {
+  return /^#[0-9a-fA-F]{6}$/.test(String(val || "").trim());
+}
+
+function getContrastTextColor(hexBg) {
+  const clean = String(hexBg || "#ffffff").replace("#", "");
+  if (clean.length !== 6) return "#000000";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance > 0.58 ? "#0f172a" : "#ffffff";
+}
+
+function getEffectiveTheme() {
+  const base = themes[state.options.theme] || themes.official;
+  const th = { ...base };
+
+  // 1-Click Dark Mode palette for dark presentation slides (e.g. Canva dark backgrounds)
+  if (state.options.darkMode) {
+    const themeName = state.options.theme || "official";
+    const accentBorder = themeName === "scientific_teal" ? "#2dd4bf"
+      : themeName === "modern_blue" ? "#60a5fa"
+      : themeName === "official" ? "#fbbf24"
+      : "#e2e8f0";
+    th.headerDbBg = themeName === "scientific_teal" ? "#0d9488"
+      : themeName === "modern_blue" ? "#2563eb"
+      : themeName === "official" ? "#f59e0b"
+      : "#334155";
+    th.headerDbText = themeName === "official" ? "#0f172a" : "#ffffff";
+    th.headerOtherBg = themeName === "scientific_teal" ? "#14b8a6"
+      : themeName === "modern_blue" ? "#475569"
+      : "#334155";
+    th.headerOtherText = "#ffffff";
+    th.headerPrevBg = "#1e293b";
+    th.headerPrevText = "#f8fafc";
+    th.stageBadgeBg = "#1e293b";
+    th.stageBadgeText = "#e2e8f0";
+    th.mainBoxBg = "#0f172a";
+    th.mainBoxBorder = accentBorder;
+    th.otherBoxBg = "#1e293b";
+    th.otherBoxBorder = accentBorder;
+    th.textColor = "#f8fafc";
+    th.arrowColor = accentBorder;
+  }
+
+  if (isValidHexColor(state.options.textColor)) {
+    th.textColor = state.options.textColor.toUpperCase();
+  }
+  if (isValidHexColor(state.options.borderColor)) {
+    const bc = state.options.borderColor.toUpperCase();
+    th.mainBoxBorder = bc;
+    th.otherBoxBorder = bc;
+    th.arrowColor = bc;
+  }
+  if (isValidHexColor(state.options.boxBgColor)) {
+    th.mainBoxBg = state.options.boxBgColor.toUpperCase();
+  }
+  if (isValidHexColor(state.options.otherBoxBgColor)) {
+    th.otherBoxBg = state.options.otherBoxBgColor.toUpperCase();
+  }
+  if (isValidHexColor(state.options.headerDbBg)) {
+    th.headerDbBg = state.options.headerDbBg.toUpperCase();
+    th.headerDbText = getContrastTextColor(th.headerDbBg);
+  }
+  if (isValidHexColor(state.options.headerOtherBg)) {
+    th.headerOtherBg = state.options.headerOtherBg.toUpperCase();
+    th.headerOtherText = getContrastTextColor(th.headerOtherBg);
+  }
+  if (isValidHexColor(state.options.stageBadgeBg)) {
+    th.stageBadgeBg = state.options.stageBadgeBg.toUpperCase();
+    th.stageBadgeText = isValidHexColor(state.options.textColor)
+      ? state.options.textColor.toUpperCase()
+      : getContrastTextColor(th.stageBadgeBg);
+  }
+  return th;
+}
+
+function getEffectiveTextColor(th) {
+  const custom = (state.options.textColor || "").trim();
+  if (isValidHexColor(custom)) {
+    return custom.toUpperCase();
+  }
+  return (th && th.textColor) ? th.textColor : "#000000";
+}
+
+function syncTextColorControls() {
+  const effectiveTh = getEffectiveTheme();
+  const mapping = [
+    ["textColor", effectiveTh.textColor, "lbl-textColor"],
+    ["borderColor", effectiveTh.mainBoxBorder, "lbl-borderColor"],
+    ["boxBgColor", effectiveTh.mainBoxBg, null],
+    ["otherBoxBgColor", effectiveTh.otherBoxBg, null],
+    ["headerDbBg", effectiveTh.headerDbBg, null],
+    ["headerOtherBg", effectiveTh.headerOtherBg, null],
+    ["stageBadgeBg", effectiveTh.stageBadgeBg, null]
+  ];
+
+  // Update 1-click Dark/Light button appearance
+  const btnDark = document.getElementById("btn-toggle-dark-diagram");
+  const iconDark = document.getElementById("icon-dark-diagram");
+  const txtDark = document.getElementById("txt-dark-diagram");
+  if (btnDark && iconDark && txtDark) {
+    if (state.options.darkMode) {
+      btnDark.className = "px-2 py-0.5 text-[10px] font-semibold text-amber-900 bg-amber-100 hover:bg-amber-200 border border-amber-300 rounded-md transition flex items-center gap-1";
+      iconDark.className = "fa-solid fa-sun text-[9px] text-amber-600";
+      txtDark.textContent = "Modo Claro";
+    } else {
+      btnDark.className = "px-2 py-0.5 text-[10px] font-semibold text-white bg-slate-800 hover:bg-slate-900 border border-slate-700 rounded-md transition flex items-center gap-1";
+      iconDark.className = "fa-solid fa-moon text-[9px] text-amber-300";
+      txtDark.textContent = "Modo Escuro";
+    }
+  }
+
+  mapping.forEach(([prop, fallback, lblId]) => {
+    const custom = (state.options[prop] || "").trim();
+    const effective = isValidHexColor(custom) ? custom.toUpperCase() : fallback;
+    const picker = document.getElementById(`opt-${prop}`);
+    const hexInp = document.getElementById(`inp-${prop}Hex`);
+    const lbl = lblId ? document.getElementById(lblId) : null;
+
+    if (picker && isValidHexColor(effective)) picker.value = effective.toLowerCase();
+    if (hexInp && document.activeElement !== hexInp) {
+      hexInp.value = custom ? custom.toUpperCase() : "";
+    }
+    if (lbl) {
+      lbl.textContent = custom ? custom.toUpperCase() : "Padrão do tema";
+    }
+  });
+}
+
+// =========================================================================
+// PRISMA 2020 & SYSTEMATIC REVIEW ACADEMIC TRANSLATION ENGINE (EN <-> PT-BR)
+// Preserves footnote markers (*, **, †) and translates non-destructively
+// =========================================================================
+const PRISMA_EXACT_GLOSSARY = [
+  // Core PICO / Rayyan / Covidence exclusion reasons
+  ["wrong publication type", "Tipo de publicação inadequado"],
+  ["wron publication type", "Tipo de publicação inadequado"],
+  ["wrong study design", "Delineamento de estudo inadequado"],
+  ["wron study design", "Delineamento de estudo inadequado"],
+  ["inappropriate study design", "Delineamento de estudo inadequado"],
+  ["inappropriate study design (non-rct)", "Delineamento de estudo inadequado (não ECR)"],
+  ["ineligible study design", "Delineamento de estudo inelegível"],
+  ["ineligible study design or population", "Delineamento de estudo ou população inelegível"],
+  ["wrong population", "População inadequada"],
+  ["wtong population", "População inadequada"],
+  ["incompatible population criteria", "Critérios de população incompatíveis"],
+  ["ineligible population", "População inelegível"],
+  ["wrong intervention", "Intervenção inadequada"],
+  ["intervention not assessed", "Intervenção não avaliada"],
+  ["ineligible intervention", "Intervenção inelegível"],
+  ["wrong outcome", "Desfecho inadequado"],
+  ["wrong outcomes", "Desfechos inadequados"],
+  ["ineligible outcome", "Desfecho inelegível"],
+  ["outcome not reported", "Desfecho não relatado"],
+  ["wrong comparator", "Comparador inadequado"],
+  ["wrong comparison", "Comparador inadequado"],
+  ["wrong setting", "Contexto inadequado"],
+  ["wrong drug", "Fármaco inadequado"],
+  ["wrong route", "Via de administração inadequada"],
+  ["wrong route of administration", "Via de administração inadequada"],
+  ["wrong dose", "Dose inadequada"],
+  ["wrong dosage", "Posologia inadequada"],
+  ["wrong duration", "Duração inadequada"],
+  ["wrong follow-up", "Tempo de seguimento inadequado"],
+  ["wrong indication", "Indicação inadequada"],
+  ["wrong language", "Idioma inadequado"],
+  ["foreign language", "Idioma inelegível"],
+  ["ineligible language", "Idioma inelegível"],
+  ["non-english language", "Idioma diferente do inglês"],
+  // Data availability & extraction
+  ["insufficient data", "Dados insuficientes"],
+  ["insufficient outcome data", "Dados de desfecho insuficientes"],
+  ["insufficient outcome data during extraction", "Dados de desfecho insuficientes durante a extração"],
+  ["insufficient data for synthesis", "Dados insuficientes para síntese"],
+  ["insufficient data for meta-analysis", "Dados insuficientes para metanálise"],
+  ["missing quantitative data", "Ausência de dados quantitativos"],
+  ["missing quantitative data during extraction", "Ausência de dados quantitativos durante a extração"],
+  ["incomplete data", "Dados incompletos"],
+  ["unable to extract data", "Dados não extraíveis"],
+  ["data not extractable", "Dados não extraíveis"],
+  ["no response from authors", "Sem resposta dos autores"],
+  ["authors did not respond", "Autores não responderam"],
+  ["authors could not be contacted", "Autores não puderam ser contatados"],
+  // Duplicates & overlapping cohorts
+  ["duplicate", "Registro duplicado"],
+  ["duplicates", "Duplicatas"],
+  ["duplicate record", "Registro duplicado"],
+  ["duplicate records", "Registros duplicados"],
+  ["duplicate report", "Relatório duplicado"],
+  ["duplicate publication", "Publicação duplicada"],
+  ["duplicates identified during screening", "Duplicatas identificadas durante a triagem"],
+  ["overlapping cohort", "Coorte sobreposta"],
+  ["overlapping population", "População sobreposta"],
+  ["overlapping sample", "Amostra sobreposta"],
+  ["overlapping cohort / duplicate report", "Coorte sobreposta / relatório duplicado"],
+  // Publication & study types
+  ["no full text", "Texto completo indisponível"],
+  ["full text not available", "Texto completo indisponível"],
+  ["full-text not available", "Texto completo indisponível"],
+  ["unavailable full text", "Texto completo indisponível"],
+  ["conference abstract", "Resumo de congresso"],
+  ["abstract only", "Apenas resumo"],
+  ["study protocol", "Protocolo de estudo"],
+  ["protocol only", "Apenas protocolo"],
+  ["ongoing study", "Estudo em andamento"],
+  ["ongoing trial", "Ensaio clínico em andamento"],
+  ["animal study", "Estudo em animais"],
+  ["preclinical study", "Estudo pré-clínico"],
+  ["in vitro study", "Estudo in vitro"],
+  ["review article", "Artigo de revisão"],
+  ["systematic review", "Revisão sistemática"],
+  ["narrative review", "Revisão narrativa"],
+  ["literature review", "Revisão de literatura"],
+  ["scoping review", "Revisão de escopo"],
+  ["case report", "Relato de caso"],
+  ["case series", "Série de casos"],
+  ["editorial", "Editorial"],
+  ["letter to the editor", "Carta ao editor"],
+  ["commentary", "Comentário"],
+  ["retracted article", "Artigo retratado"],
+  ["retracted", "Artigo retratado"],
+  // Eligibility & quality
+  ["inclusion criteria not met", "Critérios de inclusão não atendidos"],
+  ["did not meet inclusion criteria", "Não atendeu aos critérios de inclusão"],
+  ["no control group", "Ausência de grupo controle"],
+  ["non-randomized", "Estudo não randomizado"],
+  ["non-randomised", "Estudo não randomizado"],
+  ["non-rct", "Não ECR"],
+  ["high risk of bias", "Alto risco de viés"],
+  ["secondary analysis", "Análise secundária"],
+  ["sample size too small", "Tamanho amostral insuficiente"],
+  ["out of scope", "Fora do escopo"],
+  ["not relevant", "Não relevante"],
+  ["off topic", "Fora do tema"],
+  ["other reasons", "Outras razões"]
+];
+
+const PRISMA_EN_TO_PT_MAP = new Map();
+const PRISMA_PT_TO_EN_MAP = new Map();
+PRISMA_EXACT_GLOSSARY.forEach(([en, pt]) => {
+  const enNorm = en.toLowerCase().trim();
+  const ptNorm = pt.toLowerCase().trim();
+  if (!PRISMA_EN_TO_PT_MAP.has(enNorm)) PRISMA_EN_TO_PT_MAP.set(enNorm, pt);
+  if (!PRISMA_PT_TO_EN_MAP.has(ptNorm)) {
+    const cleanEn = en.charAt(0).toUpperCase() + en.slice(1);
+    if (!enNorm.startsWith("wron ") && !enNorm.startsWith("wtong ")) {
+      PRISMA_PT_TO_EN_MAP.set(ptNorm, cleanEn);
+    }
+  }
+});
+
+// Noun dictionary with gender ('f' or 'm') for accurate Portuguese academic agreement
+const PRISMA_NOUNS_EN_PT = {
+  "publication type": ["tipo de publicação", "m"],
+  "study design": ["delineamento de estudo", "m"],
+  "population": ["população", "f"],
+  "patient population": ["população de pacientes", "f"],
+  "patients": ["pacientes", "m"],
+  "intervention": ["intervenção", "f"],
+  "exposure": ["exposição", "f"],
+  "outcome": ["desfecho", "m"],
+  "outcomes": ["desfechos", "m"],
+  "comparator": ["comparador", "m"],
+  "comparison": ["comparador", "m"],
+  "control group": ["grupo controle", "m"],
+  "setting": ["contexto", "m"],
+  "drug": ["fármaco", "m"],
+  "medication": ["medicamento", "m"],
+  "treatment": ["tratamento", "m"],
+  "chemotherapy": ["quimioterapia", "f"],
+  "breast cancer": ["câncer de mama", "m"],
+  "dose": ["dose", "f"],
+  "dosage": ["posologia", "f"],
+  "duration": ["duração", "f"],
+  "follow-up": ["tempo de seguimento", "m"],
+  "language": ["idioma", "m"],
+  "sample": ["amostra", "f"],
+  "sample size": ["tamanho amostral", "m"],
+  "cohort": ["coorte", "f"],
+  "age group": ["faixa etária", "f"],
+  "route": ["via de administração", "f"],
+  "indication": ["indicação", "f"],
+  "data": ["dados", "m"],
+  "quantitative data": ["dados quantitativos", "m"],
+  "outcome data": ["dados de desfecho", "m"],
+  "full text": ["texto completo", "m"],
+  "full-text": ["texto completo", "m"],
+  "abstract": ["resumo", "m"],
+  "protocol": ["protocolo", "m"],
+  "screening": ["triagem", "f"],
+  "citation searching": ["busca em citações", "f"],
+  "searching": ["busca", "f"],
+  "data extraction": ["extração de dados", "f"],
+  "eligibility": ["elegibilidade", "f"],
+  "synthesis": ["síntese", "f"],
+  "meta-analysis": ["metanálise", "f"],
+  "systematic review": ["revisão sistemática", "f"],
+  "risk of bias": ["risco de viés", "m"]
+};
+
+const PRISMA_TOKEN_EN_PT = [
+  [/\bcitation searching\b/gi, "busca em citações"],
+  [/\btitle and abstract\b/gi, "título e resumo"],
+  [/\bdata extraction\b/gi, "extração de dados"],
+  [/\bstudy design\b/gi, "delineamento de estudo"],
+  [/\bpublication type\b/gi, "tipo de publicação"],
+  [/\bfull[- ]text\b/gi, "texto completo"],
+  [/\bcontrol group\b/gi, "grupo controle"],
+  [/\bbreast cancer\b/gi, "câncer de mama"],
+  [/\bsystematic review\b/gi, "revisão sistemática"],
+  [/\bmeta-analysis\b/gi, "metanálise"],
+  [/\brisk of bias\b/gi, "risco de viés"],
+  [/\binclusion criteria\b/gi, "critérios de inclusão"],
+  [/\bexclusion criteria\b/gi, "critérios de exclusão"],
+  [/\bnot retrieved\b/gi, "não recuperado"],
+  [/\bnot available\b/gi, "indisponível"],
+  [/\bnot reported\b/gi, "não relatado"],
+  [/\bnot assessed\b/gi, "não avaliado"],
+  [/\bscreening\b/gi, "triagem"],
+  [/\bsearching\b/gi, "busca"],
+  [/\bsearch\b/gi, "busca"],
+  [/\boutcomes\b/gi, "desfechos"],
+  [/\boutcome\b/gi, "desfecho"],
+  [/\bpopulations\b/gi, "populações"],
+  [/\bpopulation\b/gi, "população"],
+  [/\binterventions\b/gi, "intervenções"],
+  [/\bintervention\b/gi, "intervenção"],
+  [/\bcomparators\b/gi, "comparadores"],
+  [/\bcomparator\b/gi, "comparador"],
+  [/\beligibility\b/gi, "elegibilidade"],
+  [/\bduplicates\b/gi, "duplicatas"],
+  [/\bduplicate\b/gi, "duplicado"],
+  [/\brecords\b/gi, "registros"],
+  [/\brecord\b/gi, "registro"],
+  [/\breports\b/gi, "relatórios"],
+  [/\breport\b/gi, "relatório"],
+  [/\bstudies\b/gi, "estudos"],
+  [/\bstudy\b/gi, "estudo"],
+  [/\babstracts\b/gi, "resumos"],
+  [/\babstract\b/gi, "resumo"],
+  [/\bchemotherapy\b/gi, "quimioterapia"],
+  [/\bfollow[- ]up\b/gi, "seguimento"],
+  [/\bcohort\b/gi, "coorte"],
+  [/\bsample\b/gi, "amostra"],
+  [/\bdata\b/gi, "dados"],
+  [/\bsynthesis\b/gi, "síntese"],
+  [/\bauthors\b/gi, "autores"],
+  [/\bidentified\b/gi, "identificados"],
+  [/\bexcluded\b/gi, "excluídos"],
+  [/\bincluded\b/gi, "incluídos"],
+  [/\bremoved\b/gi, "removidos"],
+  [/\bduring\b/gi, "durante"],
+  [/\bbefore\b/gi, "antes de"],
+  [/\binsufficient\b/gi, "insuficiente"],
+  [/\bineligible\b/gi, "inelegível"],
+  [/\binappropriate\b/gi, "inadequado"],
+  [/\bwrong\b/gi, "inadequado"],
+  [/\bmissing\b/gi, "ausente"],
+  [/\bunavailable\b/gi, "indisponível"],
+  [/\bfor\b/gi, "para"],
+  [/\band\b/gi, "e"],
+  [/\bor\b/gi, "ou"]
+];
+
+const PRISMA_TOKEN_PT_EN = [
+  [/\bbusca em citações\b/gi, "citation searching"],
+  [/\bextração de dados\b/gi, "data extraction"],
+  [/\bdelineamento de estudo\b/gi, "study design"],
+  [/\btipo de publicação\b/gi, "publication type"],
+  [/\btexto completo\b/gi, "full text"],
+  [/\bgrupo controle\b/gi, "control group"],
+  [/\bcâncer de mama\b/gi, "breast cancer"],
+  [/\brevisão sistemática\b/gi, "systematic review"],
+  [/\bmetanálise\b/gi, "meta-analysis"],
+  [/\brisco de viés\b/gi, "risk of bias"],
+  [/\bcritérios de inclusão\b/gi, "inclusion criteria"],
+  [/\btriagem\b/gi, "screening"],
+  [/\bdesfechos\b/gi, "outcomes"],
+  [/\bdesfecho\b/gi, "outcome"],
+  [/\bpopulação\b/gi, "population"],
+  [/\bintervenção\b/gi, "intervention"],
+  [/\bcomparador\b/gi, "comparator"],
+  [/\belegibilidade\b/gi, "eligibility"],
+  [/\bduplicatas\b/gi, "duplicates"],
+  [/\bregistros\b/gi, "records"],
+  [/\brelatórios\b/gi, "reports"],
+  [/\bestudos\b/gi, "studies"],
+  [/\bdados insuficientes\b/gi, "insufficient data"],
+  [/\bquimioterapia\b/gi, "chemotherapy"],
+  [/\bseguimento\b/gi, "follow-up"],
+  [/\bcoorte\b/gi, "cohort"],
+  [/\bdurante\b/gi, "during"],
+  [/\binadequado\b/gi, "wrong"],
+  [/\binadequada\b/gi, "wrong"]
+];
+
+function capitalizeFirst(str) {
+  if (!str) return "";
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+function translateAcademicReason(rawText, targetLang) {
+  const original = String(rawText || "").trim();
+  if (!original) return "";
+
+  // Separate trailing footnote markers (*, **, †, ‡)
+  const fnMatch = original.match(/^(.*?)(\s*[*†‡]+)$/);
+  const core = fnMatch ? fnMatch[1].trim() : original;
+  const suffix = fnMatch ? fnMatch[2] : "";
+  const lower = core.toLowerCase();
+
+  // Generic numbered placeholders (Reason 1, Extraction Reason 2, Motivo 1, etc.)
+  const enPlaceholder = core.match(/^(screening |extraction )?reason\s+(\d+)$/i);
+  if (enPlaceholder && targetLang === "pt") {
+    const prefix = (enPlaceholder[1] || "").trim().toLowerCase();
+    const num = enPlaceholder[2];
+    if (prefix === "screening") return `Motivo de triagem ${num}${suffix}`;
+    if (prefix === "extraction") return `Motivo de extração ${num}${suffix}`;
+    return `Motivo ${num}${suffix}`;
+  }
+  const ptPlaceholder = core.match(/^motivo(?:\s+de\s+(triagem|extração))?\s+(\d+)$/i);
+  if (ptPlaceholder && targetLang === "en") {
+    const kind = (ptPlaceholder[1] || "").toLowerCase();
+    const num = ptPlaceholder[2];
+    if (kind === "triagem") return `Screening Reason ${num}${suffix}`;
+    if (kind === "extração") return `Extraction Reason ${num}${suffix}`;
+    return `Reason ${num}${suffix}`;
+  }
+
+  if (targetLang === "pt") {
+    // 1. Exact glossary lookup
+    if (PRISMA_EN_TO_PT_MAP.has(lower)) {
+      return PRISMA_EN_TO_PT_MAP.get(lower) + suffix;
+    }
+
+    // 2. Structured academic patterns (Wrong X, Ineligible X, Insufficient X, No X, Missing X)
+    const wrongMatch = lower.match(/^(?:wrong|wron|wtong|inappropriate|incorrect)\s+(.+)$/);
+    if (wrongMatch) {
+      const nounKey = wrongMatch[1].trim();
+      if (PRISMA_NOUNS_EN_PT[nounKey]) {
+        const [ptNoun, gender] = PRISMA_NOUNS_EN_PT[nounKey];
+        const isPlural = ptNoun.endsWith("s") && !ptNoun.endsWith("is");
+        const adj = gender === "f" ? (isPlural ? "inadequadas" : "inadequada") : (isPlural ? "inadequados" : "inadequado");
+        return `${capitalizeFirst(ptNoun)} ${adj}${suffix}`;
+      }
+    }
+
+    const ineligMatch = lower.match(/^ineligible\s+(.+)$/);
+    if (ineligMatch) {
+      const nounKey = ineligMatch[1].trim();
+      if (PRISMA_NOUNS_EN_PT[nounKey]) {
+        const [ptNoun] = PRISMA_NOUNS_EN_PT[nounKey];
+        const isPlural = ptNoun.endsWith("s");
+        return `${capitalizeFirst(ptNoun)} ${isPlural ? "inelegíveis" : "inelegível"}${suffix}`;
+      }
+    }
+
+    const insuffMatch = lower.match(/^insufficient\s+(.+)$/);
+    if (insuffMatch) {
+      const nounKey = insuffMatch[1].trim();
+      if (PRISMA_NOUNS_EN_PT[nounKey]) {
+        const [ptNoun] = PRISMA_NOUNS_EN_PT[nounKey];
+        const isPlural = ptNoun.endsWith("s");
+        return `${capitalizeFirst(ptNoun)} ${isPlural ? "insuficientes" : "insuficiente"}${suffix}`;
+      }
+    }
+
+    const noMatch = lower.match(/^(?:no|without|missing|lack of)\s+(.+)$/);
+    if (noMatch) {
+      const nounKey = noMatch[1].trim();
+      if (PRISMA_NOUNS_EN_PT[nounKey]) {
+        const [ptNoun] = PRISMA_NOUNS_EN_PT[nounKey];
+        return `Ausência de ${ptNoun}${suffix}`;
+      }
+    }
+
+    // 3. Domain-aware PRISMA token fallback (only applies if at least one English token matches)
+    let translated = core;
+    let changed = false;
+    PRISMA_TOKEN_EN_PT.forEach(([regex, rep]) => {
+      regex.lastIndex = 0;
+      if (regex.test(translated)) {
+        regex.lastIndex = 0;
+        translated = translated.replace(regex, rep);
+        changed = true;
+      }
+    });
+    if (changed) {
+      return capitalizeFirst(translated) + suffix;
+    }
+    return original;
+  }
+
+  // Target: English (en)
+  if (PRISMA_PT_TO_EN_MAP.has(lower)) {
+    return PRISMA_PT_TO_EN_MAP.get(lower) + suffix;
+  }
+
+  // Reverse structured Portuguese pattern: "<Noun> inadequado(a)"
+  const ptWrongMatch = lower.match(/^(.+?)\s+inadequad[oa]s?$/);
+  if (ptWrongMatch) {
+    const ptNoun = ptWrongMatch[1].trim();
+    for (const [enNoun, [mappedPt]] of Object.entries(PRISMA_NOUNS_EN_PT)) {
+      if (mappedPt === ptNoun) {
+        return `Wrong ${enNoun}${suffix}`;
+      }
+    }
+  }
+
+  // Domain-aware PT->EN token fallback (only if Portuguese tokens match)
+  let translatedEn = core;
+  let changedEn = false;
+  PRISMA_TOKEN_PT_EN.forEach(([regex, rep]) => {
+    regex.lastIndex = 0;
+    if (regex.test(translatedEn)) {
+      regex.lastIndex = 0;
+      translatedEn = translatedEn.replace(regex, rep);
+      changedEn = true;
+    }
+  });
+  if (changedEn) {
+    return capitalizeFirst(translatedEn) + suffix;
+  }
+  return original;
+}
+
 // =========================================================================
 // PRISMA 2020 SVG RENDERING ENGINE (WITH SMART ZERO HIDING & INTERACTIVE FOCUS)
 // =========================================================================
@@ -2964,49 +3837,29 @@ function renderDiagram() {
 
   const lang = state.options.lang || 'en';
   const t = i18n[lang] || i18n.en;
-  const th = themes[state.options.theme] || themes.official;
+  const th = getEffectiveTheme();
+  const effectiveTextColor = getEffectiveTextColor(th);
   const hideZero = state.options.hideZero !== false;
   const useExtractionStage = state.options.dataExtraction !== false;
+  const fontKey = state.options.fontFamily || 'system';
+  const fontFamily = FONT_FAMILIES[fontKey] || FONT_FAMILIES.system;
+  const fontSize = Math.max(8, Math.min(13, parseFloat(state.options.fontSize) || 10));
+  const boxRadius = Math.max(0, Math.min(16, parseInt(state.options.boxRadius, 10) || 0));
+  const borderWidth = Math.max(0.5, Math.min(3, parseFloat(state.options.borderWidth) || 1.0));
+  const transparentBg = !!state.options.transparentBg;
+  const transparentBoxes = !!state.options.transparentBoxes;
 
-  // DIMENSIONS AND GEOMETRY
-  const stageColWidth = 26;
-  const boxW = 235; // Width of standard PRISMA boxes (expanded for academic labels)
-  const colGap = 32; // Gap between columns in each track
-  const trackGap = 40; // Gap between Main Track and Other Methods Track
+  const styleCfg = {
+    fontFamily,
+    fontSize,
+    textColor: effectiveTextColor,
+    lineHeight: Math.round((fontSize * 1.35) * 10) / 10,
+    boxRadius,
+    borderWidth,
+    transparentBoxes
+  };
 
-  // COLUMN X COORDINATES
-  let curX = 20;
-  const stageX = curX;
-  curX += stageColWidth + 16;
-
-  // Previous Track Column (Optional)
-  let prevColX = 0;
-  if (state.options.previous) {
-    prevColX = curX;
-    curX += boxW + colGap;
-  }
-
-  // Databases & Registers Track (Col 1 & Col 2)
-  const col1X = curX;
-  const col2X = col1X + boxW + colGap;
-  const mainTrackWidth = (col2X + boxW) - col1X;
-  curX = col2X + boxW;
-
-  // Other Methods Track (Col 3 & Col 4, Optional)
-  let col3X = 0;
-  let col4X = 0;
-  let otherTrackWidth = 0;
-  if (state.options.other) {
-    curX += trackGap;
-    col3X = curX;
-    col4X = col3X + boxW + colGap;
-    otherTrackWidth = (col4X + boxW) - col3X;
-    curX = col4X + boxW;
-  }
-
-  const totalWidth = curX + 25;
-
-  // BUILD TEXT LINES FOR EACH BOX
+  // BUILD TEXT LINES FOR EACH BOX FIRST (SO BOX WIDTH AUTO-FITS WITHOUT AWKWARD WRAPS)
 
   // 1. Box 1: Records identified from databases & registers
   // Cochrane Handbook & MECIR: n is the total number of articles/records retrieved
@@ -3034,20 +3887,19 @@ function renderDiagram() {
   const box2Lines = [t.removed_before_screening];
   let removedCount = 0;
   if (!hideZero || (state.data.duplicates || 0) > 0) {
-    box2Lines.push(`Duplicate records removed (n = ${state.data.duplicates || 0})`);
+    box2Lines.push(`${t.duplicates} (n = ${state.data.duplicates || 0})`);
     removedCount++;
   }
   if (!hideZero || (state.data.excluded_automatic || 0) > 0) {
-    box2Lines.push(`Records marked as ineligible by automation`);
-    box2Lines.push(`tools (n = ${state.data.excluded_automatic || 0})`);
+    box2Lines.push(`${t.auto_excluded} (n = ${state.data.excluded_automatic || 0})`);
     removedCount++;
   }
   if (!hideZero || (state.data.excluded_other || 0) > 0) {
-    box2Lines.push(`Records removed for other reasons (n = ${state.data.excluded_other || 0})`);
+    box2Lines.push(`${t.other_removed} (n = ${state.data.excluded_other || 0})`);
     removedCount++;
   }
   if (removedCount === 0) {
-    box2Lines.push(`None removed (n = 0)`);
+    box2Lines.push(`${t.none_removed || "None removed"} (n = 0)`);
   }
 
   // 3. Box 3: Records screened
@@ -3056,7 +3908,7 @@ function renderDiagram() {
     `(n = ${state.data.records_screened || 0})`
   ];
 
-  // 4. Box 4: Records excluded during screening (Supports itemized reasons, e.g. Duplicates identified during screening)
+  // 4. Box 4: Records excluded during screening (Supports itemized reasons, auto-translated)
   const recExclTitle = state.options.showFootnotes ? (t.records_excluded_fn || t.records_excluded) : t.records_excluded;
   const box4Lines = [
     recExclTitle,
@@ -3065,7 +3917,7 @@ function renderDiagram() {
   if (state.data.screening_reasons && state.data.screening_reasons.length > 0) {
     state.data.screening_reasons.forEach(r => {
       if (!hideZero || r.count > 0 || state.data.screening_reasons.length === 1) {
-        box4Lines.push(`${r.reason} (n = ${r.count})`);
+        box4Lines.push(`${translateAcademicReason(r.reason, lang)} (n = ${r.count})`);
       }
     });
   }
@@ -3088,19 +3940,19 @@ function renderDiagram() {
     `(n = ${state.data.dbr_assessed || 0})`
   ];
 
-  // 8. Box 8: Reports excluded reasons in Eligibility (Main track)
+  // 8. Box 8: Reports excluded reasons in Eligibility (Main track, auto-translated)
   const box8Lines = [t.reports_excluded];
   if (state.data.dbr_reasons && state.data.dbr_reasons.length > 0) {
     state.data.dbr_reasons.forEach(r => {
       if (!hideZero || r.count > 0 || state.data.dbr_reasons.length === 1) {
-        box8Lines.push(`${r.reason} (n = ${r.count})`);
+        box8Lines.push(`${translateAcademicReason(r.reason, lang)} (n = ${r.count})`);
       }
     });
   } else {
-    box8Lines.push(`Reason 1 (n = 0)`);
+    box8Lines.push(`${t.reason_placeholder || "Reason 1"} (n = 0)`);
   }
 
-  // 8B. Box 7B & Box 8B: Data Extraction Stage (Main track)
+  // 8B. Box 7B & Box 8B: Data Extraction Stage (Main track, auto-translated)
   const box7bLines = [
     t.reports_extraction_assessed || "Reports included in data extraction",
     `(n = ${state.data.dbr_extraction_assessed || 0})`
@@ -3109,7 +3961,7 @@ function renderDiagram() {
   if (state.data.extraction_reasons && state.data.extraction_reasons.length > 0) {
     state.data.extraction_reasons.forEach(r => {
       if (!hideZero || r.count > 0 || state.data.extraction_reasons.length === 1) {
-        box8bLines.push(`${r.reason} (n = ${r.count})`);
+        box8bLines.push(`${translateAcademicReason(r.reason, lang)} (n = ${r.count})`);
       }
     });
   } else {
@@ -3171,26 +4023,25 @@ function renderDiagram() {
     `(n = ${state.data.other_assessed || 0})`
   ];
 
-  // 14. Box 14: Reports excluded reasons (Other track)
+  // 14. Box 14: Reports excluded reasons (Other track, auto-translated)
   const box14Lines = [t.reports_excluded];
   if (state.data.other_reasons && state.data.other_reasons.length > 0) {
     state.data.other_reasons.forEach(r => {
       if (!hideZero || r.count > 0 || state.data.other_reasons.length === 1) {
-        box14Lines.push(`${r.reason} (n = ${r.count})`);
+        box14Lines.push(`${translateAcademicReason(r.reason, lang)} (n = ${r.count})`);
       }
     });
   } else {
-    box14Lines.push(`Reason 1 (n = 0)`);
+    box14Lines.push(`${t.reason_placeholder || "Reason 1"} (n = 0)`);
   }
 
-  // HELPER: AUTOMATIC PIXEL-ACCURATE WORD WRAPPING FOR ALL BOXES
-  const maxTextPixelWidth = boxW - 18; // 9px horizontal padding on each side inside box
+  // HELPER: AUTOMATIC PIXEL-ACCURATE TEXT MEASUREMENT & DYNAMIC BOX WIDTH
   let textMeasureCtx = null;
   try {
     const c = document.createElement("canvas");
     textMeasureCtx = c.getContext("2d");
     if (textMeasureCtx) {
-      textMeasureCtx.font = "400 10px -apple-system, BlinkMacSystemFont, Arial, sans-serif";
+      textMeasureCtx.font = `400 ${fontSize}px ${fontFamily}`;
     }
   } catch (e) {}
 
@@ -3198,8 +4049,68 @@ function renderDiagram() {
     if (textMeasureCtx) {
       return textMeasureCtx.measureText(str).width;
     }
-    return str.length * 5.6;
+    return str.length * (fontSize * 0.62);
   }
+
+  const activeBoxLineGroups = [
+    box1Lines, box2Lines, box3Lines, box4Lines,
+    box5Lines, box6Lines, box7Lines, box8Lines, box9Lines
+  ];
+  if (useExtractionStage) {
+    activeBoxLineGroups.push(box7bLines, box8bLines);
+  }
+  if (state.options.other) {
+    activeBoxLineGroups.push(box10Lines, box11Lines, box12Lines, box13Lines, box14Lines);
+  }
+
+  // Expand boxW automatically so every reason/label stays cleanly on a single line (up to 420px)
+  let maxNaturalLinePx = 0;
+  activeBoxLineGroups.forEach(group => {
+    group.forEach(line => {
+      const w = measureLinePx(String(line || "").trim());
+      if (w > maxNaturalLinePx) maxNaturalLinePx = w;
+    });
+  });
+
+  // DIMENSIONS AND GEOMETRY
+  const stageColWidth = 26;
+  const boxW = Math.max(235, Math.min(420, Math.ceil(maxNaturalLinePx + 28)));
+  const colGap = 32; // Gap between columns in each track
+  const trackGap = 40; // Gap between Main Track and Other Methods Track
+
+  // COLUMN X COORDINATES
+  let curX = 20;
+  const stageX = curX;
+  curX += stageColWidth + 16;
+
+  // Previous Track Column (Optional)
+  let prevColX = 0;
+  if (state.options.previous) {
+    prevColX = curX;
+    curX += boxW + colGap;
+  }
+
+  // Databases & Registers Track (Col 1 & Col 2)
+  const col1X = curX;
+  const col2X = col1X + boxW + colGap;
+  const mainTrackWidth = (col2X + boxW) - col1X;
+  curX = col2X + boxW;
+
+  // Other Methods Track (Col 3 & Col 4, Optional)
+  let col3X = 0;
+  let col4X = 0;
+  let otherTrackWidth = 0;
+  if (state.options.other) {
+    curX += trackGap;
+    col3X = curX;
+    col4X = col3X + boxW + colGap;
+    otherTrackWidth = (col4X + boxW) - col3X;
+    curX = col4X + boxW;
+  }
+
+  const totalWidth = curX + 25;
+
+  const maxTextPixelWidth = boxW - 20; // 10px horizontal padding on each side inside box
 
   function wrapBoxLinesInPlace(linesArr) {
     const wrapped = [];
@@ -3210,9 +4121,9 @@ function renderDiagram() {
         wrapped.push(line);
         return;
       }
-      // Keep parenthetical counts like "(n = 30)" as a single non-breaking token
-      const protectedLine = line.replace(/\(\s*n\s*=\s*[^)]+\)/gi, match => match.replace(/\s+/g, "\u00A0"));
-      const words = protectedLine.split(/\s+/);
+      // Keep parenthetical counts like "(n = 30)" as a single non-breaking token (split ONLY on regular spaces/tabs, never \u00A0!)
+      const protectedLine = line.replace(/\(\s*n\s*=\s*[^)]+\)/gi, match => match.replace(/[ \t]+/g, "\u00A0"));
+      const words = protectedLine.split(/[ \t]+/);
       let currentLine = "";
 
       words.forEach(word => {
@@ -3256,7 +4167,7 @@ function renderDiagram() {
   ].forEach(wrapBoxLinesInPlace);
 
   // HELPER: CALCULATE BOX HEIGHT FROM LINE COUNT
-  const lineHeight = 13.5;
+  const lineHeight = styleCfg.lineHeight;
   const paddingY = 16;
   function calcBoxHeight(lines) {
     return Math.max(38, Math.round(lines.length * lineHeight + paddingY));
@@ -3349,32 +4260,36 @@ function renderDiagram() {
   // ASSEMBLE SVG ELEMENTS
   const el = [];
 
-  // Arrow marker definition (clean black triangle)
+  // Arrow marker definition (clean triangle) + optional canvas background
+  const canvasBgFill = state.options.darkMode ? "#0b1120" : "#ffffff";
+  const bgRect = transparentBg
+    ? ""
+    : `<rect x="0" y="0" width="${totalWidth}" height="${totalHeight}" fill="${canvasBgFill}" />`;
   el.push(`
     <defs>
       <marker id="arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
         <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="${th.arrowColor}" />
       </marker>
     </defs>
-    <rect x="0" y="0" width="${totalWidth}" height="${totalHeight}" fill="#ffffff" />
+    ${bgRect}
   `);
 
   // 1. LEFT STAGE BADGES (Pill shaped, soft blue #adcbf0, vertical text rotated -90)
   // Badge 1: Identification (covers Row 2)
-  el.push(drawStagePill(stageX, r2Y, stageColWidth, r2Height, t.stage_ident, th));
+  el.push(drawStagePill(stageX, r2Y, stageColWidth, r2Height, t.stage_ident, th, styleCfg));
 
   // Badge 2: Screening (covers Row 3 to Row 5 / Row 5B)
   const screeningTotalHeight = lastPreIncludedBottom - r3Y;
-  el.push(drawStagePill(stageX, r3Y, stageColWidth, screeningTotalHeight, t.stage_screen, th));
+  el.push(drawStagePill(stageX, r3Y, stageColWidth, screeningTotalHeight, t.stage_screen, th, styleCfg));
 
   // Badge 3: Included (covers Row 6)
   const includedTotalHeight = (state.options.metaAnalysis ? (r7Y + r7Height) - r6Y : r6Height);
-  el.push(drawStagePill(stageX, r6Y, stageColWidth, includedTotalHeight, t.stage_inc, th));
+  el.push(drawStagePill(stageX, r6Y, stageColWidth, includedTotalHeight, t.stage_inc, th, styleCfg));
 
   // 2. PREVIOUS STUDIES TRACK (OPTIONAL)
   if (state.options.previous) {
     // Header
-    el.push(drawHeaderPill(prevColX, r1Y, boxW, headerHeight, t.header_prev, th.headerPrevBg, th.headerPrevText));
+    el.push(drawHeaderPill(prevColX, r1Y, boxW, headerHeight, t.header_prev, th.headerPrevBg, th.headerPrevText, styleCfg));
     el.push(drawArrow(prevColX + boxW / 2, r1Y + headerHeight, prevColX + boxW / 2, r2Y, th.arrowColor));
 
     // Box
@@ -3386,7 +4301,7 @@ function renderDiagram() {
     ];
     wrapBoxLinesInPlace(prevLines);
     const prevH = calcBoxHeight(prevLines);
-    el.push(drawBoxWhite(prevColX, r2Y, boxW, prevH, prevLines, th, "inp-previous_studies", "sec-prev"));
+    el.push(drawBoxWhite(prevColX, r2Y, boxW, prevH, prevLines, th, "inp-previous_studies", "sec-prev", styleCfg));
 
     // Arrow from Previous box down and into Included Box
     const prevTargetY = r6Y + hBox9 / 2;
@@ -3398,28 +4313,28 @@ function renderDiagram() {
   // 3. TOP HEADERS
   // Header 1: Databases & Registers (Amber/Goldenrod pill spanning Col 1 and Col 2)
   const headerDbText = (state.options.includeNew || state.options.previous) ? (t.header_db_new || t.header_db) : t.header_db;
-  el.push(drawHeaderPill(col1X, r1Y, mainTrackWidth, headerHeight, headerDbText, th.headerDbBg, th.headerDbText));
+  el.push(drawHeaderPill(col1X, r1Y, mainTrackWidth, headerHeight, headerDbText, th.headerDbBg, th.headerDbText, styleCfg));
 
   // Header 2: Other Methods (Grey pill spanning Col 3 and Col 4)
   if (state.options.other) {
     const headerOtherText = (state.options.includeNew || state.options.previous) ? (t.header_other_new || t.header_other) : t.header_other;
-    el.push(drawHeaderPill(col3X, r1Y, otherTrackWidth, headerHeight, headerOtherText, th.headerOtherBg, th.headerOtherText));
+    el.push(drawHeaderPill(col3X, r1Y, otherTrackWidth, headerHeight, headerOtherText, th.headerOtherBg, th.headerOtherText, styleCfg));
   }
 
   // 4. ROW 2: IDENTIFICATION
   // Box 1 (Col 1): Records identified from Databases & Registers
-  el.push(drawBoxWhite(col1X, r2Y, boxW, hBox1, box1Lines, th, "container-specific-dbs", "sec-ident"));
+  el.push(drawBoxWhite(col1X, r2Y, boxW, hBox1, box1Lines, th, "container-specific-dbs", "sec-ident", styleCfg));
 
-  // Horizontal Arrow: Box 1 -> Box 2
-  const r2MidY = r2Y + hBox1 / 2;
+  // Horizontal Arrow: Box 1 -> Box 2 (Always centered on the shorter box so it connects to BOTH boxes!)
+  const r2MidY = r2Y + Math.min(hBox1, hBox2) / 2;
   el.push(drawArrow(col1X + boxW, r2MidY, col2X, r2MidY, th.arrowColor));
 
   // Box 2 (Col 2): Records removed before screening
-  el.push(drawBoxWhite(col2X, r2Y, boxW, hBox2, box2Lines, th, "container-pre-screen", "sec-screen"));
+  el.push(drawBoxWhite(col2X, r2Y, boxW, hBox2, box2Lines, th, "container-pre-screen", "sec-screen", styleCfg));
 
   // Box 10 (Col 3, Other Track): Records identified from other sources
   if (state.options.other) {
-    el.push(drawBoxGrey(col3X, r2Y, boxW, hBox10, box10Lines, th, "container-other-methods", "sec-ident"));
+    el.push(drawBoxGrey(col3X, r2Y, boxW, hBox10, box10Lines, th, "container-other-methods", "sec-ident", styleCfg));
   }
 
   // 5. ROW 3: SCREENING
@@ -3427,14 +4342,14 @@ function renderDiagram() {
   el.push(drawArrow(col1X + boxW / 2, r2Y + hBox1, col1X + boxW / 2, r3Y, th.arrowColor));
 
   // Box 3 (Col 1): Records screened
-  el.push(drawBoxWhite(col1X, r3Y, boxW, hBox3, box3Lines, th, "inp-records_screened", "sec-screen"));
+  el.push(drawBoxWhite(col1X, r3Y, boxW, hBox3, box3Lines, th, "inp-records_screened", "sec-screen", styleCfg));
 
   // Horizontal Arrow: Box 3 -> Box 4
-  const r3MidY = r3Y + hBox3 / 2;
+  const r3MidY = r3Y + Math.min(hBox3, hBox4) / 2;
   el.push(drawArrow(col1X + boxW, r3MidY, col2X, r3MidY, th.arrowColor));
 
   // Box 4 (Col 2): Records excluded during screening
-  el.push(drawBoxWhite(col2X, r3Y, boxW, hBox4, box4Lines, th, "container-screening-reasons", "sec-screen"));
+  el.push(drawBoxWhite(col2X, r3Y, boxW, hBox4, box4Lines, th, "container-screening-reasons", "sec-screen", styleCfg));
 
   // In Other Track: Arrow straight down from Box 10 past Row 3 down to Box 11 in Row 4!
   if (state.options.other) {
@@ -3446,26 +4361,26 @@ function renderDiagram() {
   el.push(drawArrow(col1X + boxW / 2, r3Y + hBox3, col1X + boxW / 2, r4Y, th.arrowColor));
 
   // Box 5 (Col 1): Reports sought for retrieval
-  el.push(drawBoxWhite(col1X, r4Y, boxW, hBox5, box5Lines, th, "inp-dbr_sought_reports", "sec-elig"));
+  el.push(drawBoxWhite(col1X, r4Y, boxW, hBox5, box5Lines, th, "inp-dbr_sought_reports", "sec-elig", styleCfg));
 
   // Horizontal Arrow: Box 5 -> Box 6
-  const r4MidY = r4Y + hBox5 / 2;
+  const r4MidY = r4Y + Math.min(hBox5, hBox6) / 2;
   el.push(drawArrow(col1X + boxW, r4MidY, col2X, r4MidY, th.arrowColor));
 
   // Box 6 (Col 2): Reports not retrieved
-  el.push(drawBoxWhite(col2X, r4Y, boxW, hBox6, box6Lines, th, "inp-dbr_notretrieved_reports", "sec-elig"));
+  el.push(drawBoxWhite(col2X, r4Y, boxW, hBox6, box6Lines, th, "inp-dbr_notretrieved_reports", "sec-elig", styleCfg));
 
   // Other Track Row 4
   if (state.options.other) {
     // Box 11 (Col 3): Reports sought for retrieval
-    el.push(drawBoxGrey(col3X, r4Y, boxW, hBox11, box11Lines, th, "inp-other_sought_reports", "sec-elig"));
+    el.push(drawBoxGrey(col3X, r4Y, boxW, hBox11, box11Lines, th, "inp-other_sought_reports", "sec-elig", styleCfg));
 
     // Horizontal Arrow: Box 11 -> Box 12
-    const r4OtherMidY = r4Y + hBox11 / 2;
+    const r4OtherMidY = r4Y + Math.min(hBox11, hBox12) / 2;
     el.push(drawArrow(col3X + boxW, r4OtherMidY, col4X, r4OtherMidY, th.arrowColor));
 
     // Box 12 (Col 4): Reports not retrieved
-    el.push(drawBoxGrey(col4X, r4Y, boxW, hBox12, box12Lines, th, "inp-other_notretrieved_reports", "sec-elig"));
+    el.push(drawBoxGrey(col4X, r4Y, boxW, hBox12, box12Lines, th, "inp-other_notretrieved_reports", "sec-elig", styleCfg));
   }
 
   // 7. ROW 5: ASSESSED / ELIGIBILITY
@@ -3473,14 +4388,14 @@ function renderDiagram() {
   el.push(drawArrow(col1X + boxW / 2, r4Y + hBox5, col1X + boxW / 2, r5Y, th.arrowColor));
 
   // Box 7 (Col 1): Reports assessed for eligibility
-  el.push(drawBoxWhite(col1X, r5Y, boxW, hBox7, box7Lines, th, "inp-dbr_assessed", "sec-elig"));
+  el.push(drawBoxWhite(col1X, r5Y, boxW, hBox7, box7Lines, th, "inp-dbr_assessed", "sec-elig", styleCfg));
 
   // Horizontal Arrow: Box 7 -> Box 8
-  const r5MidY = r5Y + hBox7 / 2;
+  const r5MidY = r5Y + Math.min(hBox7, hBox8) / 2;
   el.push(drawArrow(col1X + boxW, r5MidY, col2X, r5MidY, th.arrowColor));
 
   // Box 8 (Col 2): Reports excluded with reasons
-  el.push(drawBoxWhite(col2X, r5Y, boxW, hBox8, box8Lines, th, "dbr-reasons-list", "sec-elig"));
+  el.push(drawBoxWhite(col2X, r5Y, boxW, hBox8, box8Lines, th, "dbr-reasons-list", "sec-elig", styleCfg));
 
   // Other Track Row 5
   if (state.options.other) {
@@ -3488,14 +4403,14 @@ function renderDiagram() {
     el.push(drawArrow(col3X + boxW / 2, r4Y + hBox11, col3X + boxW / 2, r5Y, th.arrowColor));
 
     // Box 13 (Col 3): Reports assessed for eligibility
-    el.push(drawBoxGrey(col3X, r5Y, boxW, hBox13, box13Lines, th, "inp-other_assessed", "sec-elig"));
+    el.push(drawBoxGrey(col3X, r5Y, boxW, hBox13, box13Lines, th, "inp-other_assessed", "sec-elig", styleCfg));
 
     // Horizontal Arrow: Box 13 -> Box 14
-    const r5OtherMidY = r5Y + hBox13 / 2;
+    const r5OtherMidY = r5Y + Math.min(hBox13, hBox14) / 2;
     el.push(drawArrow(col3X + boxW, r5OtherMidY, col4X, r5OtherMidY, th.arrowColor));
 
     // Box 14 (Col 4): Reports excluded with reasons
-    el.push(drawBoxGrey(col4X, r5Y, boxW, hBox14, box14Lines, th, "other-reasons-list", "sec-elig"));
+    el.push(drawBoxGrey(col4X, r5Y, boxW, hBox14, box14Lines, th, "other-reasons-list", "sec-elig", styleCfg));
   }
 
   // 7B. ROW 5B & 5C: DATA EXTRACTION STAGE (IF ENABLED)
@@ -3504,9 +4419,9 @@ function renderDiagram() {
     el.push(drawArrow(col1X + boxW / 2, r5Y + hBox7, col1X + boxW / 2, r5bY, th.arrowColor));
 
     // Box 7B (Col 1): Reports included in data extraction
-    el.push(drawBoxWhite(col1X, r5bY, boxW, hBox7b, box7bLines, th, "inp-dbr_extraction_assessed", "sec-elig"));
+    el.push(drawBoxWhite(col1X, r5bY, boxW, hBox7b, box7bLines, th, "inp-dbr_extraction_assessed", "sec-elig", styleCfg));
 
-    // Elbow Arrow (Blue Arrow): From Box 13 (Other Methods Assessed) into right edge of Box 7B (Reports included in data extraction)
+    // Elbow Arrow: From Box 13 (Other Methods Assessed) into right edge of Box 7B (Reports included in data extraction)
     if (state.options.other) {
       const elbowStartX = col3X + boxW / 2;
       const elbowStartY = r5Y + hBox13;
@@ -3518,12 +4433,12 @@ function renderDiagram() {
       `);
     }
 
-    // Horizontal Arrow (Red Arrow): Branches from the vertical line below Box 7B into left edge of Box 8B (Reports excluded during data extraction)
+    // Horizontal Arrow: Branches from the vertical line below Box 7B into left edge of Box 8B (Reports excluded during data extraction)
     const r5cMidY = r5cY + hBox8b / 2;
     el.push(drawArrow(col1X + boxW / 2, r5cMidY, col2X, r5cMidY, th.arrowColor));
 
     // Box 8B (Col 2): Reports excluded during data extraction
-    el.push(drawBoxWhite(col2X, r5cY, boxW, hBox8b, box8bLines, th, "extraction-reasons-list", "sec-elig"));
+    el.push(drawBoxWhite(col2X, r5cY, boxW, hBox8b, box8bLines, th, "extraction-reasons-list", "sec-elig", styleCfg));
   }
 
   // 8. ROW 6: INCLUDED
@@ -3532,7 +4447,7 @@ function renderDiagram() {
   el.push(drawArrow(col1X + boxW / 2, mainPreIncludedBottomY, col1X + boxW / 2, r6Y, th.arrowColor));
 
   // Box 9 (Col 1): New studies included in review
-  el.push(drawBoxWhite(col1X, r6Y, boxW, hBox9, box9Lines, th, "inp-new_studies", "sec-inc"));
+  el.push(drawBoxWhite(col1X, r6Y, boxW, hBox9, box9Lines, th, "inp-new_studies", "sec-inc", styleCfg));
 
   // Elbow Arrow from Box 13 (Other Track) to right edge of Box 9 ONLY when Data Extraction stage is disabled
   if (state.options.other && !useExtractionStage) {
@@ -3549,10 +4464,12 @@ function renderDiagram() {
   // 9. ROW 7: META-ANALYSIS (OPTIONAL)
   if (state.options.metaAnalysis) {
     el.push(drawArrow(col1X + boxW / 2, r6Y + hBox9, col1X + boxW / 2, r7Y, th.arrowColor));
-    el.push(drawBoxWhite(col1X, r7Y, boxW, r7Height, metaLines, th, "inp-total_studies_ma", "sec-inc"));
+    el.push(drawBoxWhite(col1X, r7Y, boxW, r7Height, metaLines, th, "inp-total_studies_ma", "sec-inc", styleCfg));
   }
 
   svg.innerHTML = el.join("\n");
+  updateTransparencyPreviewClasses();
+  renderCharts();
 }
 
 // =========================================================================
@@ -3560,11 +4477,13 @@ function renderDiagram() {
 // =========================================================================
 
 // Top Rounded Pill Headers
-function drawHeaderPill(x, y, w, h, text, bg, color) {
+function drawHeaderPill(x, y, w, h, text, bg, color, styleCfg = {}) {
+  const font = styleCfg.fontFamily || "-apple-system, BlinkMacSystemFont, Arial, sans-serif";
+  const rx = Math.max(4, Math.min(12, styleCfg.boxRadius ? Math.max(9, styleCfg.boxRadius) : 9));
   return `
     <g class="header-pill">
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" fill="${bg}" stroke="none" />
-      <text x="${x + w / 2}" y="${y + h / 2 + 3.5}" fill="${color}" font-size="10.5" font-weight="700" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif">
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rx}" fill="${bg}" stroke="none" />
+      <text x="${x + w / 2}" y="${y + h / 2 + 3.5}" fill="${color}" font-size="10.5" font-weight="700" text-anchor="middle" font-family="${escapeHtml(font)}">
         ${escapeHtml(text)}
       </text>
     </g>
@@ -3572,54 +4491,71 @@ function drawHeaderPill(x, y, w, h, text, bg, color) {
 }
 
 // Side Stage Badge Pills (Soft Blue #adcbf0, Vertical Text)
-function drawStagePill(x, y, w, h, label, th) {
+function drawStagePill(x, y, w, h, label, th, styleCfg = {}) {
   const centerX = x + w / 2;
   const centerY = y + h / 2;
+  const font = styleCfg.fontFamily || "-apple-system, BlinkMacSystemFont, Arial, sans-serif";
   return `
     <g class="stage-pill">
       <rect x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${th.stageBadgeBg}" stroke="none" />
-      <text x="${centerX}" y="${centerY + 3}" fill="${th.stageBadgeText}" font-size="11" font-weight="600" text-anchor="middle" transform="rotate(-90 ${centerX} ${centerY})" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif">
+      <text x="${centerX}" y="${centerY + 3}" fill="${th.stageBadgeText}" font-size="11" font-weight="600" text-anchor="middle" transform="rotate(-90 ${centerX} ${centerY})" font-family="${escapeHtml(font)}">
         ${escapeHtml(label)}
       </text>
     </g>
   `;
 }
 
-// Databases & Registers Track Box (White fill, 1px Black Border, Centered Text, Clickable)
-function drawBoxWhite(x, y, w, h, lines, th, targetFieldId = "", sectionId = "") {
-  const lineHeight = 13.5;
-  const startY = y + (h - (lines.length - 1) * lineHeight) / 2 + 3.5;
+// Databases & Registers Track Box (White/Transparent fill, Border, Centered Text, Clickable)
+function drawBoxWhite(x, y, w, h, lines, th, targetFieldId = "", sectionId = "", styleCfg = {}) {
+  const lineHeight = styleCfg.lineHeight || 13.5;
+  const fontSize = styleCfg.fontSize || 10;
+  const font = styleCfg.fontFamily || "-apple-system, BlinkMacSystemFont, Arial, sans-serif";
+  const txtColor = styleCfg.textColor || th.textColor;
+  const rx = Math.min(styleCfg.boxRadius || 0, Math.floor(h / 2) - 2);
+  const strokeW = styleCfg.borderWidth || 1.0;
+  const fill = styleCfg.transparentBoxes ? "none" : th.mainBoxBg;
+
+  const startY = y + (h - (lines.length - 1) * lineHeight) / 2 + fontSize * 0.35;
 
   const textTags = lines.map((line, i) => {
-    return `<text x="${x + w / 2}" y="${startY + i * lineHeight}" fill="${th.textColor}" font-size="10" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif">${escapeHtml(line)}</text>`;
+    return `<text x="${x + w / 2}" y="${startY + i * lineHeight}" fill="${txtColor}" font-size="${fontSize}" font-weight="400" text-anchor="middle" font-family="${escapeHtml(font)}">${escapeHtml(line)}</text>`;
   }).join("\n");
 
   const clickAttr = targetFieldId ? `class="prisma-box-main clickable-box" data-target="${targetFieldId}" data-section="${sectionId}" title="Click to edit in form"` : `class="prisma-box-main"`;
 
   return `
     <g ${clickAttr}>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${th.mainBoxBg}" stroke="${th.mainBoxBorder}" stroke-width="1.0" rx="0" />
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${th.mainBoxBorder}" stroke-width="${strokeW}" rx="${Math.max(0, rx)}" />
       ${textTags}
     </g>
   `;
 }
 
 // Other Methods Track Box (Centered Text, Clickable)
-function drawBoxGrey(x, y, w, h, lines, th, targetFieldId = "", sectionId = "") {
-  const lineHeight = 13.5;
-  const startY = y + (h - (lines.length - 1) * lineHeight) / 2 + 3.5;
+function drawBoxGrey(x, y, w, h, lines, th, targetFieldId = "", sectionId = "", styleCfg = {}) {
+  const lineHeight = styleCfg.lineHeight || 13.5;
+  const fontSize = styleCfg.fontSize || 10;
+  const font = styleCfg.fontFamily || "-apple-system, BlinkMacSystemFont, Arial, sans-serif";
+  const txtColor = styleCfg.textColor || th.textColor;
+  const rx = Math.min(styleCfg.boxRadius || 0, Math.floor(h / 2) - 2);
+  const strokeW = styleCfg.borderWidth || 1.0;
+
+  const hasBorder = th.otherBoxBorder && th.otherBoxBorder !== "none";
+  const fill = styleCfg.transparentBoxes ? "none" : th.otherBoxBg;
+  const strokeColor = hasBorder ? th.otherBoxBorder : (styleCfg.transparentBoxes ? "#64748b" : "none");
+  const strokeWidthAttr = strokeColor !== "none" ? ` stroke-width="${strokeW}"` : "";
+
+  const startY = y + (h - (lines.length - 1) * lineHeight) / 2 + fontSize * 0.35;
 
   const textTags = lines.map((line, i) => {
-    return `<text x="${x + w / 2}" y="${startY + i * lineHeight}" fill="${th.textColor}" font-size="10" font-weight="400" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, Arial, sans-serif">${escapeHtml(line)}</text>`;
+    return `<text x="${x + w / 2}" y="${startY + i * lineHeight}" fill="${txtColor}" font-size="${fontSize}" font-weight="400" text-anchor="middle" font-family="${escapeHtml(font)}">${escapeHtml(line)}</text>`;
   }).join("\n");
 
   const clickAttr = targetFieldId ? `class="prisma-box-other clickable-box" data-target="${targetFieldId}" data-section="${sectionId}" title="Click to edit in form"` : `class="prisma-box-other"`;
-  const strokeColor = (th.otherBoxBorder && th.otherBoxBorder !== "none") ? th.otherBoxBorder : "none";
-  const strokeWidthAttr = strokeColor !== "none" ? ` stroke-width="1.0"` : "";
 
   return `
     <g ${clickAttr}>
-      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${th.otherBoxBg}" stroke="${strokeColor}"${strokeWidthAttr} rx="0" />
+      <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${fill}" stroke="${strokeColor}"${strokeWidthAttr} rx="${Math.max(0, rx)}" />
       ${textTags}
     </g>
   `;
@@ -3630,4 +4566,1193 @@ function drawArrow(x1, y1, x2, y2, color) {
   return `
     <line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="${color}" stroke-width="1.2" marker-end="url(#arrow)" />
   `;
+}
+
+// =========================================================================
+// PUBLICATION-GRADE ANALYTICS CHARTS ENGINE (PIE/DONUT, FUNNEL, EXCLUSIONS)
+// =========================================================================
+function getChartPalette() {
+  const theme = state.options.theme || "scientific_teal";
+  if (theme === "modern_blue") {
+    return ["#1d4ed8", "#3b82f6", "#0ea5e9", "#6366f1", "#14b8a6", "#f59e0b", "#64748b", "#ec4899"];
+  }
+  if (theme === "classic") {
+    return ["#0f172a", "#334155", "#475569", "#64748b", "#94a3b8", "#1e293b", "#cbd5e1", "#020617"];
+  }
+  if (theme === "official") {
+    return ["#d97706", "#2563eb", "#0d9488", "#6366f1", "#64748b", "#f59e0b", "#059669", "#dc2626"];
+  }
+  // scientific_teal default
+  return ["#014e62", "#00ada0", "#0284c7", "#0f766e", "#475569", "#f59e0b", "#6366f1", "#e11d48"];
+}
+
+function renderCharts() {
+  if (!document.getElementById("chart-pie-svg")) return;
+  renderPieChart();
+  renderFunnelChart();
+  renderReasonsChart();
+  updateTransparencyPreviewClasses();
+}
+
+function renderPieChart() {
+  const svg = document.getElementById("chart-pie-svg");
+  if (!svg) return;
+
+  const fontKey = state.options.fontFamily || "system";
+  const font = FONT_FAMILIES[fontKey] || FONT_FAMILIES.system;
+  const th = getEffectiveTheme();
+  const isDark = !!state.options.darkMode;
+  const primaryText = state.options.textColor ? getEffectiveTextColor(th) : (isDark ? "#f8fafc" : "#0f172a");
+  const secondaryText = isDark ? "#cbd5e1" : "#64748b";
+  const canvasBg = isDark ? "#0b1120" : "#ffffff";
+  const trackBg = isDark ? "#1e293b" : "#f1f5f9";
+  const transparentBg = !!state.options.transparentBg;
+  const chartType = document.getElementById("opt-chart-pie-type")?.value || "donut";
+  const includeOther = !!document.getElementById("chk-chart-pie-other")?.checked;
+  const palette = getChartPalette();
+  const isPt = state.options.lang === "pt";
+
+  const items = [];
+  if (state.options.dbDetail && state.data.databases?.length) {
+    state.data.databases.forEach(d => {
+      const c = parseInt(d.count, 10) || 0;
+      if (c > 0) items.push({ label: d.name, count: c });
+    });
+  } else if ((state.data.database_results || 0) > 0) {
+    items.push({ label: isPt ? "Bases de Dados" : "Databases", count: state.data.database_results });
+  }
+
+  if (state.options.regDetail && state.data.registers?.length) {
+    state.data.registers.forEach(r => {
+      const c = parseInt(r.count, 10) || 0;
+      if (c > 0) items.push({ label: r.name, count: c });
+    });
+  } else if ((state.data.register_results || 0) > 0) {
+    items.push({ label: isPt ? "Registros" : "Registers", count: state.data.register_results });
+  }
+
+  if (includeOther && state.options.other) {
+    const web = parseInt(state.data.website_results, 10) || 0;
+    const org = parseInt(state.data.organisation_results, 10) || 0;
+    const cit = parseInt(state.data.citations_results, 10) || 0;
+    if (web > 0) items.push({ label: isPt ? "Websites" : "Websites", count: web });
+    if (org > 0) items.push({ label: isPt ? "Organizações" : "Organisations", count: org });
+    if (cit > 0) items.push({ label: isPt ? "Busca em citações" : "Citation searching", count: cit });
+  }
+
+  items.sort((a, b) => b.count - a.count);
+  const total = items.reduce((acc, it) => acc + it.count, 0);
+
+  const width = 660;
+  const height = Math.max(300, 90 + items.length * 30);
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  const bgRect = transparentBg ? "" : `<rect x="0" y="0" width="${width}" height="${height}" fill="${canvasBg}" />`;
+  const titleText = isPt ? "Registros Identificados por Fonte" : "Records Identified by Source";
+
+  if (total === 0) {
+    svg.innerHTML = `${bgRect}<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#64748b" font-size="13" font-family="${escapeHtml(font)}">Nenhum registro encontrado para exibir.</text>`;
+    return;
+  }
+
+  const cx = 175;
+  const cy = Math.max(165, height / 2 + 12);
+  const outerR = 112;
+  const innerR = chartType === "donut" ? 60 : 0;
+
+  let curAngle = -Math.PI / 2;
+  const sliceEls = [];
+  const labelEls = [];
+
+  items.forEach((it, idx) => {
+    const frac = it.count / total;
+    const angle = frac * Math.PI * 2;
+    const color = palette[idx % palette.length];
+
+    if (items.length === 1 || frac >= 0.9999) {
+      if (innerR > 0) {
+        const midR = (outerR + innerR) / 2;
+        sliceEls.push(`<circle cx="${cx}" cy="${cy}" r="${midR}" fill="none" stroke="${color}" stroke-width="${outerR - innerR}" />`);
+      } else {
+        sliceEls.push(`<circle cx="${cx}" cy="${cy}" r="${outerR}" fill="${color}" stroke="#ffffff" stroke-width="2" />`);
+      }
+      labelEls.push(`<text x="${cx}" y="${innerR > 0 ? cy - outerR + 24 : cy + 4}" text-anchor="middle" fill="#ffffff" font-size="11" font-weight="700" font-family="${escapeHtml(font)}">100%</text>`);
+    } else {
+      const startAngle = curAngle;
+      const endAngle = curAngle + angle;
+      const largeArc = angle > Math.PI ? 1 : 0;
+
+      const x1 = cx + outerR * Math.cos(startAngle);
+      const y1 = cy + outerR * Math.sin(startAngle);
+      const x2 = cx + outerR * Math.cos(endAngle);
+      const y2 = cy + outerR * Math.sin(endAngle);
+
+      let pathD = "";
+      if (innerR > 0) {
+        const ix1 = cx + innerR * Math.cos(endAngle);
+        const iy1 = cy + innerR * Math.sin(endAngle);
+        const ix2 = cx + innerR * Math.cos(startAngle);
+        const iy2 = cy + innerR * Math.sin(startAngle);
+        pathD = `M ${x1.toFixed(2)} ${y1.toFixed(2)} A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} L ${ix1.toFixed(2)} ${iy1.toFixed(2)} A ${innerR} ${innerR} 0 ${largeArc} 0 ${ix2.toFixed(2)} ${iy2.toFixed(2)} Z`;
+      } else {
+        pathD = `M ${cx} ${cy} L ${x1.toFixed(2)} ${y1.toFixed(2)} A ${outerR} ${outerR} 0 ${largeArc} 1 ${x2.toFixed(2)} ${y2.toFixed(2)} Z`;
+      }
+
+      sliceEls.push(`<path d="${pathD}" fill="${color}" stroke="${transparentBg ? '#0f172a' : '#ffffff'}" stroke-width="${transparentBg ? 1 : 2}" />`);
+
+      if (frac >= 0.055) {
+        const midAngle = startAngle + angle / 2;
+        const labelR = innerR > 0 ? (outerR + innerR) / 2 : outerR * 0.65;
+        const lx = cx + labelR * Math.cos(midAngle);
+        const ly = cy + labelR * Math.sin(midAngle) + 4;
+        labelEls.push(`<text x="${lx.toFixed(1)}" y="${ly.toFixed(1)}" text-anchor="middle" fill="#ffffff" font-size="10.5" font-weight="700" font-family="${escapeHtml(font)}">${(frac * 100).toFixed(1)}%</text>`);
+      }
+      curAngle = endAngle;
+    }
+  });
+
+  const centerText = chartType === "donut" ? `
+    <text x="${cx}" y="${cy - 3}" text-anchor="middle" fill="${primaryText}" font-size="20" font-weight="700" font-family="${escapeHtml(font)}">${total.toLocaleString()}</text>
+    <text x="${cx}" y="${cy + 14}" text-anchor="middle" fill="${secondaryText}" font-size="10" font-weight="600" font-family="${escapeHtml(font)}">${isPt ? "registros" : "records"}</text>
+  ` : "";
+
+  const legendX = 335;
+  const legendStartY = Math.max(66, cy - (items.length * 28) / 2 + 8);
+  const legendEls = items.map((it, idx) => {
+    const y = legendStartY + idx * 28;
+    const color = palette[idx % palette.length];
+    const pct = ((it.count / total) * 100).toFixed(1);
+    return `
+      <g>
+        <rect x="${legendX}" y="${y - 10}" width="12" height="12" rx="3" fill="${color}" />
+        <text x="${legendX + 20}" y="${y}" fill="${primaryText}" font-size="11.5" font-weight="600" font-family="${escapeHtml(font)}">${escapeHtml(it.label)}</text>
+        <text x="${width - 24}" y="${y}" text-anchor="end" fill="${secondaryText}" font-size="11.5" font-weight="600" font-family="${escapeHtml(font)}">n = ${it.count.toLocaleString()} (${pct}%)</text>
+      </g>
+    `;
+  }).join("\n");
+
+  svg.innerHTML = `
+    ${bgRect}
+    <text x="24" y="30" fill="${primaryText}" font-size="14" font-weight="700" font-family="${escapeHtml(font)}">${escapeHtml(titleText)}</text>
+    <text x="24" y="46" fill="${secondaryText}" font-size="10.5" font-family="${escapeHtml(font)}">Total: n = ${total.toLocaleString()} ${includeOther && state.options.other ? (isPt ? "(Bases + Outras Fontes)" : "(Databases + Other Sources)") : (isPt ? "(Bases de Dados)" : "(Databases)")}</text>
+    ${sliceEls.join("\n")}
+    ${labelEls.join("\n")}
+    ${centerText}
+    ${legendEls}
+  `;
+
+  // Update Canva-ready data table for Pie/Donut chart
+  const pieHeaders = isPt ? ["Base de Dados", "Registros"] : ["Database / Source", "Records"];
+  const pieRows = items.map(it => ({
+    label: it.label,
+    value: it.count,
+    pct: total > 0 ? ((it.count / total) * 100).toFixed(1) + "%" : "0%"
+  }));
+  lastChartTables.pie = {
+    filename: `Canva_PRISMA_Databases_${new Date().toISOString().slice(0, 10)}.csv`,
+    headers: pieHeaders,
+    rows: pieRows
+  };
+  renderCanvaDataTable("table-pie-container", pieHeaders, pieRows);
+}
+
+function renderFunnelChart() {
+  const svg = document.getElementById("chart-funnel-svg");
+  if (!svg) return;
+
+  const fontKey = state.options.fontFamily || "system";
+  const font = FONT_FAMILIES[fontKey] || FONT_FAMILIES.system;
+  const th = getEffectiveTheme();
+  const isDark = !!state.options.darkMode;
+  const primaryText = state.options.textColor ? getEffectiveTextColor(th) : (isDark ? "#f8fafc" : "#0f172a");
+  const secondaryText = isDark ? "#cbd5e1" : "#64748b";
+  const canvasBg = isDark ? "#0b1120" : "#ffffff";
+  const trackBg = isDark ? "#1e293b" : "#f1f5f9";
+  const transparentBg = !!state.options.transparentBg;
+  const includeOther = document.getElementById("chk-chart-funnel-other")?.checked !== false;
+  const scaleMode = document.getElementById("opt-chart-funnel-scale")?.value || "visual";
+  const palette = getChartPalette();
+  const isPt = state.options.lang === "pt";
+
+  const dbIdent = (parseInt(state.data.database_results, 10) || 0) + (parseInt(state.data.register_results, 10) || 0);
+  const otherIdent = (includeOther && state.options.other)
+    ? ((parseInt(state.data.website_results, 10) || 0) + (parseInt(state.data.organisation_results, 10) || 0) + (parseInt(state.data.citations_results, 10) || 0))
+    : 0;
+
+  const preRemoved = (parseInt(state.data.duplicates, 10) || 0) + (parseInt(state.data.excluded_automatic, 10) || 0) + (parseInt(state.data.excluded_other, 10) || 0);
+  const screenedDb = parseInt(state.data.records_screened, 10) || 0;
+  const soughtDb = parseInt(state.data.dbr_sought_reports, 10) || 0;
+  const soughtOther = (includeOther && state.options.other) ? (parseInt(state.data.other_sought_reports, 10) || 0) : 0;
+  const assessedDb = parseInt(state.data.dbr_assessed, 10) || 0;
+  const assessedOther = (includeOther && state.options.other) ? (parseInt(state.data.other_assessed, 10) || 0) : 0;
+
+  const useExtraction = state.options.dataExtraction !== false;
+  const extractionCount = parseInt(state.data.dbr_extraction_assessed, 10) || 0;
+  const includedStudies = parseInt(state.data.new_studies, 10) || 0;
+
+  const stages = [
+    {
+      label: isPt ? "Registros Identificados" : "Records Identified",
+      sub: otherIdent > 0 ? `${dbIdent.toLocaleString()} DB + ${otherIdent.toLocaleString()} ${isPt ? "Outros" : "Other"}` : `${dbIdent.toLocaleString()} DB`,
+      value: dbIdent + otherIdent,
+      dropText: ""
+    },
+    {
+      label: isPt ? "Após Duplicatas / Triados" : "After Deduplication / Screened",
+      sub: otherIdent > 0 ? `${screenedDb.toLocaleString()} DB + ${otherIdent.toLocaleString()} ${isPt ? "Outros" : "Other"}` : `${screenedDb.toLocaleString()} DB`,
+      value: screenedDb + otherIdent,
+      dropText: preRemoved > 0 ? `-${preRemoved.toLocaleString()} ${isPt ? "removidos" : "removed"}` : ""
+    },
+    {
+      label: isPt ? "Buscados para Recuperação" : "Reports Sought",
+      sub: soughtOther > 0 ? `${soughtDb.toLocaleString()} DB + ${soughtOther.toLocaleString()} ${isPt ? "Outros" : "Other"}` : `${soughtDb.toLocaleString()} DB`,
+      value: soughtDb + soughtOther,
+      dropText: `-${(parseInt(state.data.records_excluded, 10) || 0).toLocaleString()} ${isPt ? "excluídos na triagem" : "excluded in screening"}`
+    },
+    {
+      label: isPt ? "Avaliados p/ Elegibilidade" : "Assessed for Eligibility",
+      sub: assessedOther > 0 ? `${assessedDb.toLocaleString()} DB + ${assessedOther.toLocaleString()} ${isPt ? "Outros" : "Other"}` : `${assessedDb.toLocaleString()} DB`,
+      value: assessedDb + assessedOther,
+      dropText: ((soughtDb + soughtOther) - (assessedDb + assessedOther)) > 0
+        ? `-${((soughtDb + soughtOther) - (assessedDb + assessedOther)).toLocaleString()} ${isPt ? "não recuperados" : "not retrieved"}`
+        : ""
+    }
+  ];
+
+  if (useExtraction) {
+    const eligDropped = (assessedDb + assessedOther) - extractionCount;
+    stages.push({
+      label: isPt ? "Extração de Dados" : "Included in Data Extraction",
+      sub: isPt ? "Elegíveis combinados" : "Combined eligible reports",
+      value: extractionCount,
+      dropText: eligDropped > 0 ? `-${eligDropped.toLocaleString()} ${isPt ? "excluídos" : "excluded"}` : ""
+    });
+  }
+
+  const prevBeforeIncluded = useExtraction ? extractionCount : (assessedDb + assessedOther);
+  const finalDropped = Math.max(0, prevBeforeIncluded - includedStudies);
+  stages.push({
+    label: isPt ? "Estudos Incluídos na Revisão" : "Studies Included in Review",
+    sub: `${parseInt(state.data.new_reports, 10) || 0} ${isPt ? "relatórios" : "reports"}`,
+    value: includedStudies,
+    dropText: finalDropped > 0 ? `-${finalDropped.toLocaleString()} ${useExtraction ? (isPt ? "excluídos na extração" : "excluded in extraction") : (isPt ? "excluídos" : "excluded")}` : ""
+  });
+
+  const maxVal = Math.max(1, stages[0].value);
+  const width = 700;
+  const rowH = 54;
+  const topY = 74;
+  const height = topY + stages.length * rowH + 22;
+  const funnelCenterX = 365;
+  const maxBarW = 290;
+  const minBarW = scaleMode === "linear" ? 8 : 54;
+
+  function calcBarWidth(val) {
+    if (val <= 0) return minBarW;
+    if (scaleMode === "linear") {
+      return Math.max(minBarW, (val / maxVal) * maxBarW);
+    }
+    const logFrac = Math.log10(val + 1) / Math.log10(maxVal + 1);
+    return minBarW + logFrac * (maxBarW - minBarW);
+  }
+
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  const bgRect = transparentBg ? "" : `<rect x="0" y="0" width="${width}" height="${height}" fill="${canvasBg}" />`;
+  const titleText = isPt ? "Funil de Seleção PRISMA" : "PRISMA Selection Funnel";
+  const subtitleText = `${stages[0].value.toLocaleString()} → ${includedStudies.toLocaleString()} ${isPt ? "estudos incluídos" : "included studies"} (${((includedStudies / maxVal) * 100).toFixed(2)}% ${isPt ? "taxa de inclusão" : "retention"})`;
+
+  const stageEls = stages.map((st, idx) => {
+    const y = topY + idx * rowH;
+    const barH = 38;
+    const wTop = calcBarWidth(st.value);
+    const nextVal = idx < stages.length - 1 ? stages[idx + 1].value : st.value;
+    const wBot = idx < stages.length - 1 ? (wTop * 0.72 + calcBarWidth(nextVal) * 0.28) : wTop * 0.88;
+
+    const xTopL = funnelCenterX - wTop / 2;
+    const xTopR = funnelCenterX + wTop / 2;
+    const xBotL = funnelCenterX - wBot / 2;
+    const xBotR = funnelCenterX + wBot / 2;
+
+    const color = palette[Math.min(idx, palette.length - 1)];
+    const pct = ((st.value / maxVal) * 100);
+    const pctStr = pct >= 1 ? `${pct.toFixed(1)}%` : `${pct.toFixed(2)}%`;
+
+    return `
+      <g>
+        <text x="20" y="${y + 16}" fill="${primaryText}" font-size="11.5" font-weight="700" font-family="${escapeHtml(font)}">${escapeHtml(st.label)}</text>
+        <text x="20" y="${y + 31}" fill="${secondaryText}" font-size="10" font-family="${escapeHtml(font)}">${escapeHtml(st.sub)}</text>
+        <polygon points="${xTopL.toFixed(1)},${y} ${xTopR.toFixed(1)},${y} ${xBotR.toFixed(1)},${y + barH} ${xBotL.toFixed(1)},${y + barH}" fill="${color}" opacity="0.92" />
+        <text x="${funnelCenterX}" y="${y + 23}" text-anchor="middle" fill="#ffffff" font-size="12" font-weight="700" font-family="${escapeHtml(font)}">${st.value.toLocaleString()}</text>
+        <text x="530" y="${y + 16}" fill="${primaryText}" font-size="11.5" font-weight="700" font-family="${escapeHtml(font)}">${pctStr}</text>
+        ${st.dropText ? `<text x="530" y="${y + 31}" fill="${isDark ? '#fb7185' : '#e11d48'}" font-size="10" font-weight="600" font-family="${escapeHtml(font)}">${escapeHtml(st.dropText)}</text>` : ""}
+      </g>
+    `;
+  }).join("\n");
+
+  svg.innerHTML = `
+    ${bgRect}
+    <text x="20" y="30" fill="${primaryText}" font-size="14" font-weight="700" font-family="${escapeHtml(font)}">${escapeHtml(titleText)}</text>
+    <text x="20" y="47" fill="${secondaryText}" font-size="10.5" font-family="${escapeHtml(font)}">${escapeHtml(subtitleText)}</text>
+    ${stageEls}
+  `;
+
+  // Update Canva-ready data table for Funnel chart
+  const funnelHeaders = isPt ? ["Etapa PRISMA", "Estudos / Registros"] : ["PRISMA Stage", "Records / Studies"];
+  const funnelRows = stages.map(st => {
+    const pct = ((st.value / maxVal) * 100);
+    return {
+      label: st.label,
+      value: st.value,
+      pct: pct >= 1 ? `${pct.toFixed(1)}%` : `${pct.toFixed(2)}%`
+    };
+  });
+  lastChartTables.funnel = {
+    filename: `Canva_PRISMA_Funnel_${new Date().toISOString().slice(0, 10)}.csv`,
+    headers: funnelHeaders,
+    rows: funnelRows
+  };
+  renderCanvaDataTable("table-funnel-container", funnelHeaders, funnelRows);
+}
+
+function renderReasonsChart() {
+  const svg = document.getElementById("chart-reasons-svg");
+  if (!svg) return;
+
+  const fontKey = state.options.fontFamily || "system";
+  const font = FONT_FAMILIES[fontKey] || FONT_FAMILIES.system;
+  const th = getEffectiveTheme();
+  const isDark = !!state.options.darkMode;
+  const primaryText = state.options.textColor ? getEffectiveTextColor(th) : (isDark ? "#f8fafc" : "#0f172a");
+  const secondaryText = isDark ? "#cbd5e1" : "#64748b";
+  const canvasBg = isDark ? "#0b1120" : "#ffffff";
+  const trackBg = isDark ? "#1e293b" : "#f1f5f9";
+  const transparentBg = !!state.options.transparentBg;
+  const scope = document.getElementById("opt-chart-reasons-scope")?.value || "all";
+  const palette = getChartPalette();
+  const isPt = state.options.lang === "pt";
+
+  const lang = state.options.lang || "en";
+  const aggregated = new Map();
+  function addReasons(list) {
+    (list || []).forEach(r => {
+      const c = parseInt(r.count, 10) || 0;
+      const rawName = String(r.reason || "").trim();
+      if (!rawName || c <= 0) return;
+      const name = translateAcademicReason(rawName, lang);
+      const key = name.toLowerCase();
+      if (aggregated.has(key)) {
+        aggregated.get(key).count += c;
+      } else {
+        aggregated.set(key, { reason: name, count: c });
+      }
+    });
+  }
+
+  if (scope === "all" || scope === "eligibility") addReasons(state.data.dbr_reasons);
+  if ((scope === "all" || scope === "extraction") && state.options.dataExtraction !== false) addReasons(state.data.extraction_reasons);
+  if ((scope === "all" || scope === "other") && state.options.other) addReasons(state.data.other_reasons);
+
+  const items = Array.from(aggregated.values()).sort((a, b) => b.count - a.count);
+  const total = items.reduce((acc, it) => acc + it.count, 0);
+  const maxCount = items.length ? items[0].count : 1;
+
+  const width = 680;
+  const rowH = 34;
+  const topY = 66;
+  const height = Math.max(180, topY + items.length * rowH + 24);
+
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  const bgRect = transparentBg ? "" : `<rect x="0" y="0" width="${width}" height="${height}" fill="${canvasBg}" />`;
+  const titleText = isPt ? "Motivos de Exclusão de Relatórios" : "Report Exclusion Reasons";
+
+  if (items.length === 0) {
+    svg.innerHTML = `${bgRect}<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="#64748b" font-size="13" font-family="${escapeHtml(font)}">Nenhum motivo de exclusão com contagem > 0.</text>`;
+    return;
+  }
+
+  const labelMaxX = 235;
+  const barStartX = 248;
+  const barMaxW = 315;
+
+  const bars = items.map((it, idx) => {
+    const y = topY + idx * rowH;
+    const barW = Math.max(6, (it.count / maxCount) * barMaxW);
+    const pct = ((it.count / total) * 100).toFixed(1);
+    const color = palette[idx % palette.length];
+    const displayLabel = it.reason.length > 32 ? it.reason.slice(0, 30) + "…" : it.reason;
+
+    return `
+      <g>
+        <text x="${labelMaxX}" y="${y + 15}" text-anchor="end" fill="${primaryText}" font-size="11" font-weight="600" font-family="${escapeHtml(font)}">${escapeHtml(displayLabel)}</text>
+        <rect x="${barStartX}" y="${y + 2}" width="${barMaxW}" height="18" rx="4" fill="${trackBg}" />
+        <rect x="${barStartX}" y="${y + 2}" width="${barW.toFixed(1)}" height="18" rx="4" fill="${color}" />
+        <text x="${barStartX + barW + 8}" y="${y + 15}" fill="${primaryText}" font-size="11" font-weight="700" font-family="${escapeHtml(font)}">n = ${it.count} (${pct}%)</text>
+      </g>
+    `;
+  }).join("\n");
+
+  svg.innerHTML = `
+    ${bgRect}
+    <text x="20" y="30" fill="${primaryText}" font-size="14" font-weight="700" font-family="${escapeHtml(font)}">${escapeHtml(titleText)}</text>
+    <text x="20" y="46" fill="${secondaryText}" font-size="10.5" font-family="${escapeHtml(font)}">Total: n = ${total.toLocaleString()} ${isPt ? "relatórios excluídos" : "excluded reports"}</text>
+    ${bars}
+  `;
+
+  // Update Canva-ready data table for Exclusion Reasons chart
+  const reasonsHeaders = isPt ? ["Motivo de Exclusão", "Relatórios Excluídos"] : ["Exclusion Reason", "Excluded Reports"];
+  const reasonsRows = items.map(it => ({
+    label: it.reason,
+    value: it.count,
+    pct: total > 0 ? ((it.count / total) * 100).toFixed(1) + "%" : "0%"
+  }));
+  lastChartTables.reasons = {
+    filename: `Canva_PRISMA_Exclusions_${new Date().toISOString().slice(0, 10)}.csv`,
+    headers: reasonsHeaders,
+    rows: reasonsRows
+  };
+  renderCanvaDataTable("table-reasons-container", reasonsHeaders, reasonsRows);
+}
+
+// =========================================================================
+// SAVED VISUAL STYLE PRESETS (CANVA, WORD, CUSTOM THEMES)
+// =========================================================================
+const STYLE_PRESET_STORAGE_KEY = "prisma2020_style_presets";
+const STYLE_PRESET_KEYS = [
+  "theme", "fontFamily", "fontSize", "borderWidth", "boxRadius",
+  "transparentBg", "transparentBoxes", "darkMode",
+  "textColor", "borderColor", "boxBgColor", "otherBoxBgColor",
+  "headerDbBg", "headerOtherBg", "stageBadgeBg"
+];
+
+const DEFAULT_STYLE_PRESETS = {
+  "Canva Claro (Poppins • Transparente)": {
+    theme: "scientific_teal",
+    fontFamily: "poppins",
+    fontSize: 10,
+    borderWidth: 1.5,
+    boxRadius: 10,
+    transparentBg: true,
+    transparentBoxes: true,
+    darkMode: false,
+    textColor: "#014E62",
+    borderColor: "#014E62",
+    boxBgColor: "",
+    otherBoxBgColor: "",
+    headerDbBg: "",
+    headerOtherBg: "",
+    stageBadgeBg: ""
+  },
+  "Canva Escuro (Slide Escuro • Transparente)": {
+    theme: "scientific_teal",
+    fontFamily: "poppins",
+    fontSize: 10,
+    borderWidth: 1.5,
+    boxRadius: 10,
+    transparentBg: true,
+    transparentBoxes: true,
+    darkMode: true,
+    textColor: "",
+    borderColor: "",
+    boxBgColor: "",
+    otherBoxBgColor: "",
+    headerDbBg: "",
+    headerOtherBg: "",
+    stageBadgeBg: ""
+  },
+  "Dissertação Word (Clássico • Fundo Branco)": {
+    theme: "scientific_teal",
+    fontFamily: "system",
+    fontSize: 10,
+    borderWidth: 1.0,
+    boxRadius: 0,
+    transparentBg: false,
+    transparentBoxes: false,
+    darkMode: false,
+    customCss: '',
+    textColor: "",
+    borderColor: "",
+    boxBgColor: "",
+    otherBoxBgColor: "",
+    headerDbBg: "",
+    headerOtherBg: "",
+    stageBadgeBg: ""
+  }
+};
+
+function loadStylePresets() {
+  try {
+    const raw = localStorage.getItem(STYLE_PRESET_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_STYLE_PRESETS));
+}
+
+function saveStylePresets(presetsObj) {
+  try {
+    localStorage.setItem(STYLE_PRESET_STORAGE_KEY, JSON.stringify(presetsObj));
+  } catch (e) {}
+}
+
+function renderStylePresetsDropdown(selectedName = "") {
+  const sel = document.getElementById("opt-stylePreset");
+  if (!sel) return;
+  const presets = loadStylePresets();
+  const names = Object.keys(presets);
+  sel.innerHTML = `<option value="">Selecionar tema salvo (${names.length})...</option>` +
+    names.map(name => `<option value="${escapeHtml(name)}" ${name === selectedName ? "selected" : ""}>${escapeHtml(name)}</option>`).join("");
+}
+
+function applyStylePreset(name) {
+  const presets = loadStylePresets();
+  const preset = presets[name];
+  if (!preset) return;
+  STYLE_PRESET_KEYS.forEach(k => {
+    if (preset[k] !== undefined) {
+      state.options[k] = preset[k];
+    }
+  });
+  syncUIFromState();
+  autoSave();
+  renderDiagram();
+  renderCharts();
+  fitToScreen();
+  showToast(`🎨 Tema "${name}" aplicado!`);
+}
+
+function saveCurrentAsStylePreset() {
+  const sel = document.getElementById("opt-stylePreset");
+  const suggested = (sel && sel.value) ? sel.value : "Meu Tema Personalizado";
+  const name = prompt("Nome para salvar este conjunto visual (fonte, cores, cantos, fundo):", suggested);
+  if (!name || !name.trim()) return;
+  const cleanName = name.trim();
+  const presets = loadStylePresets();
+  const snapshot = {};
+  STYLE_PRESET_KEYS.forEach(k => {
+    snapshot[k] = state.options[k];
+  });
+  presets[cleanName] = snapshot;
+  saveStylePresets(presets);
+  renderStylePresetsDropdown(cleanName);
+  autoSave();
+  showToast(`🎨 Tema "${cleanName}" salvo com sucesso!`);
+}
+
+function deleteSelectedStylePreset() {
+  const sel = document.getElementById("opt-stylePreset");
+  const name = sel?.value;
+  if (!name) {
+    alert("Selecione primeiro o tema salvo que deseja excluir.");
+    return;
+  }
+  if (!confirm(`Excluir o tema salvo "${name}"?`)) return;
+  const presets = loadStylePresets();
+  delete presets[name];
+  saveStylePresets(presets);
+  renderStylePresetsDropdown("");
+  showToast(`Tema "${name}" excluído.`);
+}
+
+// =========================================================================
+// CANVA-READY DATA TABLES ENGINE (TSV CLIPBOARD PASTE + CLEAN CSV EXPORT)
+// =========================================================================
+const lastChartTables = {
+  pie: null,
+  funnel: null,
+  reasons: null
+};
+
+function renderCanvaDataTable(containerId, headers, rows) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (!rows || rows.length === 0) {
+    el.innerHTML = `<div class="text-[11px] text-slate-400 italic py-1">Sem dados para tabular.</div>`;
+    return;
+  }
+  el.innerHTML = `
+    <table class="w-full text-[11px] bg-white border border-slate-200 rounded-lg overflow-hidden">
+      <thead class="bg-slate-100 text-slate-700 font-semibold">
+        <tr>
+          <th class="text-left px-2.5 py-1.5 border-b border-slate-200">${escapeHtml(headers[0])}</th>
+          <th class="text-right px-2.5 py-1.5 border-b border-slate-200 font-mono">${escapeHtml(headers[1])}</th>
+          <th class="text-right px-2.5 py-1.5 border-b border-slate-200 text-slate-500">%</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        ${rows.map(r => `
+          <tr class="hover:bg-slate-50">
+            <td class="px-2.5 py-1 text-slate-800 font-medium">${escapeHtml(r.label)}</td>
+            <td class="px-2.5 py-1 text-right font-mono font-bold text-slate-900">${r.value}</td>
+            <td class="px-2.5 py-1 text-right font-mono text-slate-500">${escapeHtml(r.pct)}</td>
+          </tr>
+        `).join("")}
+      </tbody>
+    </table>
+  `;
+}
+
+function copyCanvaTable(tableKey) {
+  const tbl = lastChartTables[tableKey];
+  if (!tbl || !tbl.rows.length) return;
+  // Exact 2-column TSV (Category TAB PureInteger) so Canva parses numbers cleanly on Ctrl+V in cell A1
+  const lines = [
+    `${tbl.headers[0]}\t${tbl.headers[1]}`,
+    ...tbl.rows.map(r => `${String(r.label).replace(/\t|\r|\n/g, " ")}\t${r.value}`)
+  ];
+  const tsv = lines.join("\n");
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(tsv).then(() => {
+      showToast("📋 Tabela copiada! No Canva, clique na célula A1 do gráfico e aperte Ctrl+V.");
+    }).catch(() => {
+      prompt("Copie a tabela abaixo (Ctrl+C) e cole na célula A1 do gráfico no Canva:", tsv);
+    });
+  } else {
+    prompt("Copie a tabela abaixo (Ctrl+C) e cole na célula A1 do gráfico no Canva:", tsv);
+  }
+}
+
+function downloadCanvaCsv(tableKey) {
+  const tbl = lastChartTables[tableKey];
+  if (!tbl || !tbl.rows.length) return;
+  const escCsv = (v) => {
+    const s = String(v);
+    return (s.includes(",") || s.includes('"') || s.includes("\n")) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  const csvLines = [
+    `${escCsv(tbl.headers[0])},${escCsv(tbl.headers[1])}`,
+    ...tbl.rows.map(r => `${escCsv(r.label)},${r.value}`)
+  ];
+  const blob = new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = tbl.filename || "Canva_PRISMA_Data.csv";
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast("📥 CSV pronto para importar no Canva baixado!");
+}
+
+// =========================================================================
+// IN-APP TEXT & VOICE NATURAL LANGUAGE ASSISTANT (OFFLINE + OPTIONAL GEMINI)
+// =========================================================================
+let aiVoiceRecognition = null;
+let aiIsListening = false;
+let aiTtsEnabled = false;
+
+function applyCustomCss() {
+  let styleEl = document.getElementById("prisma-custom-css");
+  const css = String(state.options.customCss || "").trim();
+  if (!css) {
+    if (styleEl) styleEl.remove();
+    return;
+  }
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "prisma-custom-css";
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = css;
+}
+
+function initAiAssistant() {
+  const panel = document.getElementById("ai-chat-panel");
+  const btnToggle = document.getElementById("btn-ai-chat-toggle");
+  const btnClose = document.getElementById("btn-ai-chat-close");
+  const btnSettings = document.getElementById("btn-ai-settings-toggle");
+  const settingsBox = document.getElementById("ai-chat-settings");
+  const btnTts = document.getElementById("btn-ai-tts-toggle");
+  const iconTts = document.getElementById("icon-ai-tts");
+  const inpKey = document.getElementById("inp-gemini-key");
+  const btnSaveKey = document.getElementById("btn-save-gemini-key");
+  const inpChat = document.getElementById("inp-ai-chat");
+  const btnSend = document.getElementById("btn-ai-send");
+  const btnVoice = document.getElementById("btn-ai-voice");
+
+  if (inpKey) {
+    inpKey.value = localStorage.getItem("prisma2020_gemini_key") || "";
+  }
+
+  btnToggle?.addEventListener("click", () => {
+    panel?.classList.toggle("hidden");
+    if (panel && !panel.classList.contains("hidden")) {
+      inpChat?.focus();
+    }
+  });
+  btnClose?.addEventListener("click", () => panel?.classList.add("hidden"));
+  btnSettings?.addEventListener("click", () => settingsBox?.classList.toggle("hidden"));
+
+  btnTts?.addEventListener("click", () => {
+    aiTtsEnabled = !aiTtsEnabled;
+    if (iconTts) {
+      iconTts.className = aiTtsEnabled ? "fa-solid fa-volume-high text-teal-300" : "fa-solid fa-volume-xmark";
+    }
+    showToast(aiTtsEnabled ? "🔊 Respostas por voz ativadas." : "🔇 Respostas por voz desativadas.");
+  });
+
+  btnSaveKey?.addEventListener("click", () => {
+    const val = (inpKey?.value || "").trim();
+    if (val) {
+      localStorage.setItem("prisma2020_gemini_key", val);
+      showToast("🔑 Chave Gemini salva localmente neste navegador!");
+    } else {
+      localStorage.removeItem("prisma2020_gemini_key");
+      showToast("Chave Gemini removida (usando modo local offline).");
+    }
+    settingsBox?.classList.add("hidden");
+  });
+
+  const submitChat = () => {
+    const text = (inpChat?.value || "").trim();
+    if (!text) return;
+    inpChat.value = "";
+    handleNaturalLanguageCommand(text);
+  };
+
+  btnSend?.addEventListener("click", submitChat);
+  inpChat?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && !e.shiftKey) {
+      e.preventDefault();
+      submitChat();
+    }
+  });
+
+  document.querySelectorAll(".btn-ai-quick").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const cmd = btn.getAttribute("data-cmd");
+      if (cmd) handleNaturalLanguageCommand(cmd);
+    });
+  });
+
+  // Web Speech API voice input (pt-BR / en-US)
+  btnVoice?.addEventListener("click", toggleAiVoiceInput);
+}
+
+function appendAiChatMessage(role, text) {
+  const container = document.getElementById("ai-chat-messages");
+  if (!container) return;
+  const bubble = document.createElement("div");
+  if (role === "user") {
+    bubble.className = "ml-8 bg-indigo-600 text-white rounded-xl rounded-br-sm px-3 py-2 text-[11px] leading-relaxed shadow-2xs";
+  } else {
+    bubble.className = "mr-4 bg-white border border-slate-200 text-slate-700 rounded-xl rounded-bl-sm px-3 py-2 text-[11px] leading-relaxed shadow-2xs";
+  }
+  bubble.textContent = text;
+  container.appendChild(bubble);
+  container.scrollTop = container.scrollHeight;
+}
+
+function speakAiReply(text) {
+  if (!aiTtsEnabled || !("speechSynthesis" in window)) return;
+  try {
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = state.options.lang === "en" ? "en-US" : "pt-BR";
+    window.speechSynthesis.speak(utter);
+  } catch (e) {}
+}
+
+function toggleAiVoiceInput() {
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const btnVoice = document.getElementById("btn-ai-voice");
+  const iconVoice = document.getElementById("icon-ai-voice");
+  const inpChat = document.getElementById("inp-ai-chat");
+
+  if (!SpeechRec) {
+    appendAiChatMessage("assistant", "Seu navegador não suporta reconhecimento de voz (use Chrome ou Edge). Você pode digitar normalmente aqui!");
+    return;
+  }
+
+  if (aiIsListening && aiVoiceRecognition) {
+    aiVoiceRecognition.stop();
+    return;
+  }
+
+  const rec = new SpeechRec();
+  rec.lang = "pt-BR";
+  rec.interimResults = true;
+  rec.continuous = false;
+  aiVoiceRecognition = rec;
+
+  rec.onstart = () => {
+    aiIsListening = true;
+    btnVoice?.classList.add("bg-rose-600", "text-white", "border-rose-600", "animate-pulse");
+    btnVoice?.classList.remove("bg-slate-100", "text-slate-700");
+    if (iconVoice) iconVoice.className = "fa-solid fa-stop text-sm";
+  };
+
+  rec.onresult = (event) => {
+    let transcript = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      transcript += event.results[i][0].transcript;
+    }
+    if (inpChat) inpChat.value = transcript;
+    if (event.results[event.results.length - 1].isFinal) {
+      const finalCmd = transcript.trim();
+      if (finalCmd) {
+        if (inpChat) inpChat.value = "";
+        handleNaturalLanguageCommand(finalCmd);
+      }
+    }
+  };
+
+  rec.onerror = (e) => {
+    appendAiChatMessage("assistant", `Erro no microfone (${e.error}). Verifique a permissão de áudio do navegador.`);
+  };
+
+  rec.onend = () => {
+    aiIsListening = false;
+    btnVoice?.classList.remove("bg-rose-600", "text-white", "border-rose-600", "animate-pulse");
+    btnVoice?.classList.add("bg-slate-100", "text-slate-700");
+    if (iconVoice) iconVoice.className = "fa-solid fa-microphone text-sm";
+  };
+
+  rec.start();
+}
+
+async function handleNaturalLanguageCommand(rawText) {
+  appendAiChatMessage("user", rawText);
+  const geminiKey = (localStorage.getItem("prisma2020_gemini_key") || "").trim();
+
+  // Try fast local natural-language parser first
+  const localResult = executeLocalNaturalCommand(rawText);
+  if (localResult.handled) {
+    renderFormLists();
+    syncUIFromState();
+    applyCustomCss();
+    autoSave();
+    renderDiagram();
+    renderCharts();
+    fitToScreen();
+    appendAiChatMessage("assistant", localResult.reply);
+    speakAiReply(localResult.reply);
+    return;
+  }
+
+  // If Gemini API key is configured, delegate complex/free-form commands (including custom CSS/rewording)
+  if (geminiKey) {
+    appendAiChatMessage("assistant", "Processando comando com Gemini...");
+    const aiRes = await executeGeminiNaturalCommand(rawText, geminiKey);
+    appendAiChatMessage("assistant", aiRes.reply);
+    speakAiReply(aiRes.reply);
+    return;
+  }
+
+  const fallbackMsg = "Não identifiquei esse comando específico no modo offline. Tente comandos como: 'modo escuro', 'fonte Poppins', 'cor da fonte #014E62', 'cantos 10', 'fundo transparente', 'traduzir para português', 'PubMed 700', 'duplicatas 1086', 'adicionar motivo na extração Sem dados 5', 'abrir gráficos' ou configure uma chave Gemini em ⚙️ para frases livres.";
+  appendAiChatMessage("assistant", fallbackMsg);
+  speakAiReply(fallbackMsg);
+}
+
+function executeLocalNaturalCommand(rawText) {
+  const text = String(rawText || "").trim();
+  const lower = text.toLowerCase();
+  const changes = [];
+
+  // 1. Dark / Light mode
+  if (/(modo escuro|tema escuro|slide escuro|dark mode|fundo escuro)/i.test(lower)) {
+    state.options.darkMode = true;
+    ["textColor", "borderColor", "boxBgColor", "otherBoxBgColor", "headerDbBg", "headerOtherBg", "stageBadgeBg"].forEach(p => { state.options[p] = ""; });
+    changes.push("Modo Escuro ativado");
+  } else if (/(modo claro|tema claro|light mode)/i.test(lower)) {
+    state.options.darkMode = false;
+    changes.push("Modo Claro ativado");
+  }
+
+  // 2. Language
+  if (/(portugu[eê]s|traduz\w*.*pt|idioma pt)/i.test(lower)) {
+    state.options.lang = "pt";
+    changes.push("idioma alterado para Português (BR)");
+  } else if (/(ingl[eê]s|english|idioma en)/i.test(lower)) {
+    state.options.lang = "en";
+    changes.push("idioma alterado para English");
+  }
+
+  // 3. Transparency
+  if (/(sem fundo nas caixas|tira\w* fundo das caixas|caixas transparentes|interior transparente)/i.test(lower)) {
+    state.options.transparentBoxes = true;
+    changes.push("interior das caixas transparente");
+  } else if (/(com fundo nas caixas|fundo branco nas caixas|preenchimento das caixas)/i.test(lower)) {
+    state.options.transparentBoxes = false;
+    changes.push("preenchimento das caixas restaurado");
+  }
+  if (/(sem fundo|fundo transparente|tira\w* o fundo|remov\w* o fundo|transparent background)/i.test(lower) && !/das caixas/i.test(lower)) {
+    state.options.transparentBg = true;
+    changes.push("fundo geral transparente");
+  } else if (/(com fundo branco|restaur\w* fundo branco|coloca\w* fundo branco)/i.test(lower)) {
+    state.options.transparentBg = false;
+    state.options.transparentBoxes = false;
+    changes.push("fundo branco ativado");
+  }
+
+  // 4. Font family
+  const fontMap = [
+    [/\bpoppins\b/i, "poppins", "Poppins"],
+    [/\binter\b/i, "inter", "Inter"],
+    [/\broboto\b/i, "roboto", "Roboto"],
+    [/\btimes\b/i, "times", "Times New Roman"],
+    [/\bmerriweather\b/i, "merriweather", "Merriweather"],
+    [/\barial\b|\bpadr[aã]o\b/i, "system", "Arial / System"]
+  ];
+  if (/(fonte|font|tipografia|poppins|inter|roboto|times|merriweather)/i.test(lower)) {
+    for (const [rx, key, label] of fontMap) {
+      if (rx.test(lower) && (key !== "system" || /(fonte|font)/i.test(lower))) {
+        state.options.fontFamily = key;
+        changes.push(`fonte ${label}`);
+        break;
+      }
+    }
+  }
+
+  // 5. Font size & Border width & Corner radius
+  const sizeMatch = lower.match(/(?:tamanho(?: da fonte)?|fonte)\s*(?:para|em|=|:)?\s*(9|10|11)\b/);
+  if (sizeMatch) {
+    state.options.fontSize = parseFloat(sizeMatch[1]);
+    changes.push(`tamanho da fonte ${sizeMatch[1]}px`);
+  }
+  const borderWMatch = lower.match(/(?:espessura|borda)\s*(?:para|em|=|:)?\s*(0\.8|1\.0|1\.5|2\.0|1|2)\b/);
+  if (borderWMatch) {
+    state.options.borderWidth = parseFloat(borderWMatch[1]);
+    changes.push(`espessura da borda ${borderWMatch[1]}px`);
+  }
+  const radiusMatch = lower.match(/(?:cantos?|arredond\w*|raio|radius)\s*(?:para|em|=|:)?\s*(\d{1,2})\b/);
+  if (radiusMatch) {
+    const r = Math.max(0, Math.min(16, parseInt(radiusMatch[1], 10)));
+    state.options.boxRadius = r;
+    changes.push(`cantos arredondados em ${r}px`);
+  } else if (/(cantos retos|sem arredondamento|retangular)/i.test(lower)) {
+    state.options.boxRadius = 0;
+    changes.push("cantos retos (0px)");
+  }
+
+  // 6. Hex colors (font, border, boxes, headers)
+  const hexMatches = text.match(/#[0-9a-fA-F]{6}\b/g);
+  if (hexMatches && hexMatches.length > 0) {
+    const hex = hexMatches[0].toUpperCase();
+    if (/(borda|seta|linha|border)/i.test(lower)) {
+      state.options.borderColor = hex;
+      changes.push(`cor das bordas/setas ${hex}`);
+    } else if (/(cabe[cç]alho.*outro|header.*other)/i.test(lower)) {
+      state.options.headerOtherBg = hex;
+      changes.push(`cor do cabeçalho secundário ${hex}`);
+    } else if (/(cabe[cç]alho|header)/i.test(lower)) {
+      state.options.headerDbBg = hex;
+      changes.push(`cor do cabeçalho principal ${hex}`);
+    } else if (/(etapa|lateral|badge)/i.test(lower)) {
+      state.options.stageBadgeBg = hex;
+      changes.push(`cor das etapas laterais ${hex}`);
+    } else if (/(fundo.*outro|caixa.*outro)/i.test(lower)) {
+      state.options.otherBoxBgColor = hex;
+      changes.push(`fundo das caixas de outros métodos ${hex}`);
+    } else if (/(fundo.*caixa|caixa)/i.test(lower)) {
+      state.options.boxBgColor = hex;
+      changes.push(`fundo das caixas ${hex}`);
+    } else {
+      state.options.textColor = hex;
+      changes.push(`cor da fonte ${hex}`);
+    }
+  }
+  if (/(restaur\w* cores|reset\w* cores|cores do tema)/i.test(lower)) {
+    ["textColor", "borderColor", "boxBgColor", "otherBoxBgColor", "headerDbBg", "headerOtherBg", "stageBadgeBg"].forEach(p => { state.options[p] = ""; });
+    state.options.darkMode = false;
+    changes.push("cores restauradas ao tema padrão");
+  }
+
+  // 7. Visual themes & Saved presets
+  if (/aplica\w*\s+(?:o\s+)?(?:tema|preset)\s+(.+)/i.test(text)) {
+    const reqName = text.match(/aplica\w*\s+(?:o\s+)?(?:tema|preset)\s+(.+)/i)[1].trim().toLowerCase();
+    const presets = loadStylePresets();
+    const matched = Object.keys(presets).find(k => k.toLowerCase().includes(reqName));
+    if (matched) {
+      applyStylePreset(matched);
+      return { handled: true, reply: `Preset "${matched}" aplicado com sucesso!` };
+    }
+  }
+  if (/(tema oficial|prisma official)/i.test(lower)) { state.options.theme = "official"; changes.push("tema PRISMA Official"); }
+  else if (/(tema cl[aá]ssico|preto e branco)/i.test(lower)) { state.options.theme = "classic"; changes.push("tema Classic B&W"); }
+  else if (/(tema azul|modern blue)/i.test(lower)) { state.options.theme = "modern_blue"; changes.push("tema Modern Slate Blue"); }
+  else if (/(tema petrol|scientific teal|petr[oó]leo)/i.test(lower)) { state.options.theme = "scientific_teal"; changes.push("tema Scientific Petrol & Teal"); }
+
+  // 8. Module toggles
+  const toggleRules = [
+    [/(estudos anteriores|previous studies)/i, "previous", "Estudos anteriores"],
+    [/(outros m[eé]todos|other methods)/i, "other", "Outros métodos"],
+    [/(extra[cç][aã]o de dados|data extraction)/i, "dataExtraction", "Etapa de extração de dados"],
+    [/(metan[aá]lise|meta-analysis)/i, "metaAnalysis", "Seção de metanálise"],
+    [/(asteriscos?|footnotes)/i, "showFootnotes", "Asteriscos PRISMA"],
+    [/(ocult\w* zeros|hide zero)/i, "hideZero", "Ocultar zeros"]
+  ];
+  toggleRules.forEach(([rx, prop, label]) => {
+    if (rx.test(lower)) {
+      if (/(desativ\w*|remov\w*|ocult\w*|tir\w*|escond\w*|off)/i.test(lower) && prop !== "hideZero") {
+        state.options[prop] = false;
+        changes.push(`${label} desativado`);
+      } else if (/(ativ\w*|mostr\w*|exib\w*|habilit\w*|lig\w*|on|inclu\w*)/i.test(lower)) {
+        state.options[prop] = true;
+        changes.push(`${label} ativado`);
+      }
+    }
+  });
+
+  // 9. Numeric fields & Databases
+  const numFieldRules = [
+    [/duplicat\w*\s*(?:para|em|=|:)?\s*(\d+)/i, "duplicates", "duplicatas"],
+    [/(?:exclu[ií]dos?\s+na\s+triagem|records?\s+excluded)\s*(?:para|em|=|:)?\s*(\d+)/i, "records_excluded", "excluídos na triagem"],
+    [/(?:estudos?\s+inclu[ií]dos?|studies?\s+included)\s*(?:para|em|=|:)?\s*(\d+)/i, "new_studies", "estudos incluídos"],
+    [/(?:cita[cç][oõ]es|citation\s*searching)\s*(?:para|em|=|:)?\s*(\d+)/i, "citations_results", "busca em citações"],
+    [/websites?\s*(?:para|em|=|:)?\s*(\d+)/i, "website_results", "websites"],
+    [/organiza[cç][oõ]es?\s*(?:para|em|=|:)?\s*(\d+)/i, "organisation_results", "organizações"],
+    [/(?:n[aã]o\s+recuperados?|not\s+retrieved)\s*(?:para|em|=|:)?\s*(\d+)/i, "dbr_notretrieved_reports", "relatórios não recuperados"]
+  ];
+  numFieldRules.forEach(([rx, key, label]) => {
+    const m = text.match(rx);
+    if (m) {
+      state.data[key] = parseInt(m[1], 10);
+      changes.push(`${label} = ${m[1]}`);
+    }
+  });
+
+  // Update existing database count (e.g. "PubMed 700" or "alterar Embase para 650")
+  (state.data.databases || []).forEach(db => {
+    const escaped = db.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const m = text.match(new RegExp(`${escaped}\\s*(?:para|em|com|=|:)?\\s*(\\d+)`, "i"));
+    if (m) {
+      db.count = parseInt(m[1], 10);
+      changes.push(`${db.name} = ${db.count}`);
+    }
+  });
+
+  // Add new database: "adicionar base LILACS com 120"
+  const addDbMatch = text.match(/adicion\w*\s+base\s+["']?([^"'\d]+?)["']?\s*(?:com|para|=|:)?\s*(\d+)/i);
+  if (addDbMatch) {
+    const name = addDbMatch[1].trim();
+    const count = parseInt(addDbMatch[2], 10);
+    state.data.databases.push({ name, count });
+    changes.push(`base ${name} (n = ${count}) adicionada`);
+  }
+
+  // Add exclusion reason: "adicionar motivo [na extração|outros] Texto 5"
+  const addReasonMatch = text.match(/adicion\w*\s+motivo(?:\s+(?:de\s+exclus[aã]o|na\s+extra[cç][aã]o|em\s+outros|na\s+triagem))?\s+["']?([^"'\d]+?)["']?\s*(?:com|para|=|:)?\s*(\d+)/i);
+  if (addReasonMatch) {
+    const reasonText = addReasonMatch[1].trim();
+    const count = parseInt(addReasonMatch[2], 10);
+    if (/extra[cç][aã]o/i.test(lower)) {
+      state.data.extraction_reasons.push({ reason: reasonText, count });
+      changes.push(`motivo na extração "${reasonText}" (n = ${count}) adicionado`);
+    } else if (/outros/i.test(lower)) {
+      state.data.other_reasons.push({ reason: reasonText, count });
+      changes.push(`motivo em outros métodos "${reasonText}" (n = ${count}) adicionado`);
+    } else if (/triagem/i.test(lower)) {
+      state.data.screening_reasons.push({ reason: reasonText, count });
+      changes.push(`motivo na triagem "${reasonText}" (n = ${count}) adicionado`);
+    } else {
+      state.data.dbr_reasons.push({ reason: reasonText, count });
+      changes.push(`motivo na elegibilidade "${reasonText}" (n = ${count}) adicionado`);
+    }
+  }
+
+  // Remove exclusion reason by keyword: "remover motivo Wrong intervention"
+  const remReasonMatch = text.match(/remov\w*\s+motivo\s+["']?([^"']+)["']?/i);
+  if (remReasonMatch) {
+    const target = remReasonMatch[1].trim().toLowerCase();
+    let removedAny = false;
+    ["dbr_reasons", "extraction_reasons", "other_reasons", "screening_reasons"].forEach(listKey => {
+      const before = (state.data[listKey] || []).length;
+      state.data[listKey] = (state.data[listKey] || []).filter(r =>
+        !r.reason.toLowerCase().includes(target) &&
+        !translateAcademicReason(r.reason, "pt").toLowerCase().includes(target)
+      );
+      if (state.data[listKey].length < before) removedAny = true;
+    });
+    if (removedAny) changes.push(`motivo "${remReasonMatch[1].trim()}" removido`);
+  }
+
+  // 10. View switching & Quick actions
+  if (/(abrir|mostrar|ver|ir para)\s+(?:os\s+)?gr[aá]ficos?/i.test(lower)) {
+    switchPreviewView("charts");
+    changes.push("aba Gráficos & Funil aberta");
+  } else if (/(abrir|mostrar|voltar para)\s+(?:o\s+)?fluxograma/i.test(lower)) {
+    switchPreviewView("diagram");
+    changes.push("aba Fluxograma aberta");
+  }
+  if (/(export\w*|baix\w*)\s+png/i.test(lower)) {
+    exportPngFile();
+    changes.push("exportação PNG iniciada");
+  } else if (/(export\w*|baix\w*)\s+svg/i.test(lower)) {
+    exportSvgFile();
+    changes.push("exportação SVG iniciada");
+  } else if (/copi\w*\s+tabela.*funil/i.test(lower)) {
+    copyCanvaTable("funnel");
+    changes.push("tabela do funil copiada para o Canva");
+  } else if (/copi\w*\s+tabela.*(base|pizza)/i.test(lower)) {
+    copyCanvaTable("pie");
+    changes.push("tabela de bases copiada para o Canva");
+  } else if (/(salv\w*\s+no\s+github|envi\w*\s+para\s+o\s+github)/i.test(lower)) {
+    quickSaveActiveProject();
+    changes.push("sincronização com GitHub disparada");
+  }
+
+  if (changes.length > 0) {
+    return { handled: true, reply: `Pronto! Apliquei: ${changes.join(", ")}.` };
+  }
+  return { handled: false, reply: "" };
+}
+
+async function executeGeminiNaturalCommand(promptText, apiKey) {
+  try {
+    const sysInstruction = `You are an assistant embedded inside a PRISMA 2020 Flowchart web app. Given the current JSON state and a user instruction in Portuguese or English, return ONLY valid JSON with:
+{
+  "reply": "short confirmation in Portuguese",
+  "optionsPatch": { /* optional partial keys from state.options including customCss */ },
+  "dataPatch": { /* optional partial keys from state.data (databases, dbr_reasons, extraction_reasons, other_reasons, numbers) */ }
+}
+Preserve all existing items in arrays unless the user asked to edit/remove them. Use academic PRISMA 2020 terminology.`;
+
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(apiKey)}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          role: "user",
+          parts: [{ text: `${sysInstruction}\n\nCurrent state:\n${JSON.stringify(state)}\n\nUser request:\n${promptText}` }]
+        }],
+        generationConfig: { responseMimeType: "application/json" }
+      })
+    });
+
+    if (!res.ok) {
+      return { reply: `Erro ao consultar Gemini API (HTTP ${res.status}). Verifique sua chave em ⚙️.` };
+    }
+    const data = await res.json();
+    const rawJson = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!rawJson) return { reply: "Não recebi resposta válida da Gemini API." };
+
+    const parsed = JSON.parse(rawJson);
+    if (parsed.optionsPatch && typeof parsed.optionsPatch === "object") {
+      Object.assign(state.options, parsed.optionsPatch);
+    }
+    if (parsed.dataPatch && typeof parsed.dataPatch === "object") {
+      Object.assign(state.data, parsed.dataPatch);
+    }
+    renderFormLists();
+    syncUIFromState();
+    applyCustomCss();
+    autoSave();
+    renderDiagram();
+    renderCharts();
+    fitToScreen();
+    return { reply: parsed.reply || "Alterações aplicadas via Gemini!" };
+  } catch (err) {
+    return { reply: `Falha ao processar via Gemini: ${err.message}` };
+  }
 }
